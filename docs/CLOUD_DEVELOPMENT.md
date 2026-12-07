@@ -124,13 +124,13 @@ tree into the public site.
 
 ## Git LFS and safe initial push
 
-Git is already initialized in this checkout, Git LFS 3.8.1 is installed, and
-the empty destination repository is
-`dammyblack88-rgb/lagos-life-simgtasfra`. Its visibility has been set to
-private. Keep the archived `origin` remote unchanged; use a separate `cloud`
-remote.
+Git is already initialized in this checkout, Git LFS is installed, and the
+destination repository `dammyblack88-rgb/lagos-life-simgtasfra` is private.
+The `origin` remote points to this private destination; the archived project
+remote is retained separately as `upstream-archive`.
 
 ```sh
+git init
 git lfs install
 git lfs track "*.blend" "*.glb" "*.gltf" "*.fbx" "*.wav" "*.mp3" "*.png" "*.jpg" "*.jpeg" "*.webp" "*.exr" "*.hdr" "*.tif" "*.tiff" "*.ktx2"
 git config lfs.locksverify true
@@ -144,28 +144,23 @@ Map-pack JSON/GeoJSON files stay text in Git and are marked `lockable`;
 `.blend` files are LFS-managed and lockable. Enable Git LFS locking in the
 repository settings if the team will use locks.
 
-The destination is empty. To avoid importing the archived upstream's commit
-history and generated `build/` files, create a clean initial `main` commit
-from the current source tree. The orphan switch keeps the existing `master`
-branch intact locally. Review the staged list before committing; the ignore
-rules keep `build/`, `dist/`, `node_modules/`, map tiles, `.venv/`, and ZIP
-archives out.
+The destination was verified empty before the initial push. The local `main`
+branch contains a clean root commit rather than the archived upstream history.
+Review the staged list before committing; the ignore rules keep `build/`,
+`dist/`, `node_modules/`, map tiles, `.venv/`, and ZIP archives out.
 
 ```sh
 gh auth setup-git
 gh repo view dammyblack88-rgb/lagos-life-simgtasfra --json visibility,isPrivate
-git remote add cloud https://github.com/dammyblack88-rgb/lagos-life-simgtasfra.git
-
-git switch --orphan main
-git add -A
+git add .
 git status --short
 git diff --cached --stat
 git diff --cached --check
 git lfs status
 git lfs ls-files
 
-git commit -m "Create private Lagos life-simulation project"
-git push -u cloud main
+git commit -m "Document five-phase Lagos game roadmap"
+git push -u origin main
 ```
 
 Do not use `git push --force`. If the remote is no longer empty, stop and inspect
