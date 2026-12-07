@@ -66,6 +66,7 @@ export class Character extends THREE.Object3D implements IWorldEntity
 	public rayHasHit: boolean = false;
 	public rayCastLength: number = 0.57;
 	public raySafeOffset: number = 0.03;
+	public groundProbeDistance: number = 0.28;
 	public wantsToJump: boolean = false;
 	public initJumpSpeed: number = -1;
 	public groundImpactData: GroundImpactData = new GroundImpactData();
@@ -959,24 +960,36 @@ export class Character extends THREE.Object3D implements IWorldEntity
 		else
 		{
 			if (character.raycastBox.visible) {
-				character.raycastBox.position.set(body.position.x, body.position.y - character.rayCastLength - character.raySafeOffset, body.position.z);
+				character.raycastBox.position.set(
+					body.position.x,
+					body.position.y - character.rayCastLength -
+						character.raySafeOffset - character.groundProbeDistance,
+					body.position.z
+				);
 			}
 		}
 	}
 
-	public feetRaycast(): void
+	public feetRaycast(ignoreUpwardVelocity: boolean = false): void
 	{
-		// Player ray casting
-		// Create ray
-		let body = this.characterCapsule.body;
+		const body = this.characterCapsule.body;
+		if (!ignoreUpwardVelocity && body.velocity.y > 0.1)
+		{
+			this.rayHasHit = false;
+			return;
+		}
+
 		const start = new CANNON.Vec3(body.position.x, body.position.y, body.position.z);
-		const end = new CANNON.Vec3(body.position.x, body.position.y - this.rayCastLength - this.raySafeOffset, body.position.z);
-		// Raycast options
+		const end = new CANNON.Vec3(
+			body.position.x,
+			body.position.y - this.rayCastLength - this.raySafeOffset -
+				this.groundProbeDistance,
+			body.position.z
+		);
 		const rayCastOptions = {
 			collisionFilterMask: CollisionGroups.Default,
-			skipBackfaces: true      /* ignore back faces */
+			skipBackfaces: true
 		};
-		// Cast the ray
 		this.rayHasHit = this.world.physicsWorld.raycastClosest(start, end, rayCastOptions, this.rayResult);
 	}
 
@@ -1013,6 +1026,8 @@ export class Character extends THREE.Object3D implements IWorldEntity
 			);
 		}
 
+		let groundedAndSnapped = false;
+
 		// If we're hitting the ground, stick to ground
 		if (character.rayHasHit)
 		{
@@ -1044,8 +1059,17 @@ export class Character extends THREE.Object3D implements IWorldEntity
 			body.velocity.x = newVelocity.x;
 			body.velocity.y = newVelocity.y;
 			body.velocity.z = newVelocity.z;
-			// Ground character
-			body.position.y = character.rayResult.hitPointWorld.y + character.rayCastLength + (newVelocity.y / character.world.physicsFrameRate);
+			if (!character.wantsToJump)
+			{
+				character.feetRaycast(true);
+			}
+			if (character.rayHasHit)
+			{
+				body.velocity.y = 0;
+				body.position.y = character.rayResult.hitPointWorld.y +
+					character.rayCastLength;
+				groundedAndSnapped = true;
+			}
 		}
 		else
 		{
@@ -1058,6 +1082,18 @@ export class Character extends THREE.Object3D implements IWorldEntity
 			character.groundImpactData.velocity.x = body.velocity.x;
 			character.groundImpactData.velocity.y = body.velocity.y;
 			character.groundImpactData.velocity.z = body.velocity.z;
+
+			if (body.velocity.y <= 0)
+			{
+				character.feetRaycast(true);
+				if (character.rayHasHit)
+				{
+					body.velocity.y = 0;
+					body.position.y = character.rayResult.hitPointWorld.y +
+						character.rayCastLength;
+					groundedAndSnapped = true;
+				}
+			}
 		}
 
 		// Jumping
@@ -1084,6 +1120,13 @@ export class Character extends THREE.Object3D implements IWorldEntity
 			body.position.y += character.raySafeOffset * 2;
 			// Reset flag
 			character.wantsToJump = false;
+		}
+
+		if (groundedAndSnapped)
+		{
+			body.previousPosition.y = body.position.y;
+			body.interpolatedPosition.y = body.position.y;
+			body.aabbNeedsUpdate = true;
 		}
 	}
 
