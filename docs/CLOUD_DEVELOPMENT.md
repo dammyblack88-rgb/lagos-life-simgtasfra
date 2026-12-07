@@ -16,8 +16,9 @@ Unreal/Unity migration or hosted GPU is part of this setup.
   60 active hours per billing month. Organization-owned accounts do not get
   that personal-account Codespaces allowance.
 - Private-repository Actions runs use the account's included compute allowance.
-  CI only builds changed pull requests; deployment runs only on `main` and
-  only after Cloudflare is explicitly enabled.
+  CI only builds changed pull requests; when Cloudflare is explicitly enabled,
+  the deployment workflow runs on every push to `main`, including docs-only
+  changes.
 - `.gitignore` excludes `node_modules/`, `build/`, `dist/`, `.cache/`, generated
   map tiles, local environments, and local ZIP archives. `.gitattributes`
   excludes build/deploy outputs from LFS. Raw models, Blender scenes, source
@@ -113,9 +114,9 @@ repository remains private.
    `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 3. Add the Actions repository variable `ENABLE_CF_PAGES` with value `true`.
    Without this explicit flag the deploy job is skipped.
-4. Push a source change to `main`. The workflow runs `npm ci`, builds the
-   existing Webpack app, packages only its web entry points/runtime assets,
-   and deploys to `https://lagos-life-simgtasfra.pages.dev`.
+4. Push any commit to `main`. The workflow runs `npm ci`, builds the existing
+   Webpack app, packages only its web entry points/runtime assets, and deploys
+   to `https://lagos-life-simgtasfra.pages.dev`.
 
 The Cloudflare account ID is visible in the account dashboard. Keep the token
 only in GitHub Actions secrets. `npm run prepare:deploy` writes only to the

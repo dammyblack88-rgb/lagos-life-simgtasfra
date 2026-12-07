@@ -3,23 +3,6 @@ name: Deploy Lagos game to Cloudflare Pages Free
 on:
   push:
     branches: [main]
-    paths:
-      - 'src/ts/**'
-      - 'src/lib/**'
-      - 'src/css/**'
-      - 'public/**'
-      - 'scripts/build-character-manifest.js'
-      - 'scripts/prepare-deploy.js'
-      - 'map_packs/**'
-      - 'stitch-ui/**'
-      - '*.html'
-      - '*.js'
-      - '*.json'
-      - 'webpack*.js'
-      - 'tsconfig.json'
-      - 'package.json'
-      - 'package-lock.json'
-      - '.github/workflows/deploy-free.yml'
 
 permissions:
   contents: read
