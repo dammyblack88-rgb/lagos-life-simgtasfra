@@ -1,8 +1,7 @@
 import {
 	CityJob,
 	GlobalFlight,
-	GlobalLifeSystem,
-	LoyaltyRewardTier
+	GlobalLifeSystem
 } from '../lagos/GlobalLifeSystem';
 import {
 	FlightCabinClass,
@@ -234,7 +233,7 @@ export class LagosSmartphone
 			{ id: 'empire', label: 'Empire' },
 			{ id: 'radio', label: 'Radio' },
 			{ id: 'elections', label: 'Elections' },
-			{ id: 'rewards', label: 'Rewards & Airtime' },
+			{ id: 'rewards', label: 'Rewards' },
 			{ id: 'tip-off', label: 'Phone Tip-Off' },
 			{ id: 'billboards', label: 'Publicity' }
 		];
@@ -1089,9 +1088,11 @@ export class LagosSmartphone
 
 	private renderRewards(): void
 	{
-		this.appendHeading('Rewards & Airtime');
+		this.appendHeading('Virtual Rewards');
 		this.appendText('Loyalty balance · ' + this.life.loyaltyPoints.toLocaleString() + ' LP');
-		this.appendText('Community prize pool · not live; requests are local and are not sent for payment.');
+		this.appendText(
+			'Loyalty Points are for in-game progression only. No cash, airtime or data prizes are available.'
+		);
 		this.appendText(
 			'Daily check-in streak · ' + this.life.dailyCheckInStreak + ' day(s)'
 		);
@@ -1121,97 +1122,6 @@ export class LagosSmartphone
 				'Collected today · +75 LP.' :
 				'Find the gold briefcase beacon in the city and press E · +75 LP once per UTC day.'
 		);
-
-		const tierSelect = document.createElement('select');
-		this.styleControl(tierSelect);
-		[
-			{ value: 'airtime_100', label: '₦100 Airtime · 100 LP' },
-			{ value: 'data_200', label: '₦200 Data · 200 LP' },
-			{ value: 'cash_drop_500', label: '₦500 Cash Drop · 500 LP' }
-		].forEach((tier) =>
-		{
-			const option = document.createElement('option');
-			option.value = tier.value;
-			option.textContent = tier.label;
-			tierSelect.appendChild(option);
-		});
-		const providerSelect = document.createElement('select');
-		this.styleControl(providerSelect);
-		const accountInput = document.createElement('input');
-		accountInput.type = 'text';
-		accountInput.maxLength = 80;
-		accountInput.autocomplete = 'off';
-		accountInput.style.cssText =
-			'box-sizing:border-box;width:100%;padding:8px;margin:5px 0;color:#f5f0e8;' +
-			'background:#252a2e;border:1px solid #687077;border-radius:4px';
-		const updatePayoutMethod = (): void =>
-		{
-			const isCash = tierSelect.value === 'cash_drop_500';
-			while (providerSelect.firstChild !== null)
-			{
-				providerSelect.removeChild(providerSelect.firstChild);
-			}
-			(isCash ?
-				['Select bank', 'Access Bank', 'First Bank', 'GTBank', 'UBA', 'Zenith Bank', 'Other bank'] :
-				['Select network', 'Airtel', 'Glo', 'MTN', '9mobile']
-			).forEach((provider, index) =>
-			{
-				const option = document.createElement('option');
-				option.value = index === 0 ? '' : provider;
-				option.textContent = provider;
-				providerSelect.appendChild(option);
-			});
-			accountInput.placeholder = isCash ? 'Account number or payout ID' : 'Phone number';
-			accountInput.inputMode = isCash ? 'text' : 'tel';
-		};
-		tierSelect.addEventListener('change', updatePayoutMethod);
-		updatePayoutMethod();
-		this.appendHeading('Pending Payout Request');
-		this.appendText(
-			'Requests reserve LP and save a JSON copy on this device. No sponsor checkout or payout service is connected.'
-		);
-		this.content.appendChild(tierSelect);
-		this.content.appendChild(providerSelect);
-		this.content.appendChild(accountInput);
-		this.content.appendChild(this.makeButton('Create pending JSON request', () =>
-		{
-			const tier = tierSelect.value as LoyaltyRewardTier;
-			const method = tier === 'cash_drop_500' ? 'bank_transfer' : 'mobile_network';
-			const request = this.life.createLoyaltyPayoutRequest(
-				tier,
-				method,
-				providerSelect.value,
-				accountInput.value
-			);
-			if (request === undefined)
-			{
-				this.notify('Choose a provider, enter a valid account ID, and check your LP balance.');
-				return;
-			}
-			const blob = new Blob([JSON.stringify(request, null, 2)], {
-				type: 'application/json'
-			});
-			const downloadUrl = URL.createObjectURL(blob);
-			const link = document.createElement('a');
-			link.href = downloadUrl;
-			link.download = request.request_id + '.json';
-			document.body.appendChild(link);
-			link.click();
-			link.remove();
-			URL.revokeObjectURL(downloadUrl);
-			this.onProfileChange();
-			this.notify(
-				'Pending request saved locally. This is not a real airtime or cash payout.'
-			);
-			this.render();
-		}));
-		this.life.pendingLoyaltyPayouts.forEach((request) =>
-		{
-			this.appendText(
-				request.request_id + ' · ' + request.tier.replace(/_/g, ' ') +
-				' · pending · ' + new Date(request.requested_at).toLocaleDateString()
-			);
-		});
 	}
 
 	private appendHeading(text: string, subtitle?: string): void

@@ -76,7 +76,9 @@ export class LagosHUD
 	private actionRoot: HTMLDivElement;
 	private actionWheel: HTMLDivElement;
 	private actionToggle: HTMLButtonElement;
+	private clipRecordButton: HTMLButtonElement;
 	private actionHandler: (action: LagosHUDAction) => void = () => undefined;
+	private clipRecordHandler: () => void = () => undefined;
 	private visible: boolean;
 	private hudExpanded: boolean = true;
 	private cutsceneMode: boolean = false;
@@ -266,7 +268,8 @@ export class LagosHUD
 
 		this.actionRoot = document.createElement('div');
 		this.actionRoot.style.cssText =
-			'position:fixed;right:14px;bottom:122px;z-index:10003;pointer-events:none';
+			'position:fixed;right:14px;bottom:122px;z-index:10003;display:flex;' +
+			'flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none';
 		this.actionWheel = document.createElement('div');
 		this.actionWheel.setAttribute('role', 'menu');
 		this.actionWheel.setAttribute('aria-label', 'ONE WORLD radial action wheel');
@@ -336,7 +339,19 @@ export class LagosHUD
 			'border:1px solid rgba(230,197,107,.7);border-radius:18px;font:700 10px Arial,sans-serif;' +
 			'letter-spacing:.8px;cursor:pointer;pointer-events:auto';
 		this.actionToggle.addEventListener('click', () => this.toggleActionWheel());
+		this.clipRecordButton = document.createElement('button');
+		this.clipRecordButton.type = 'button';
+		this.clipRecordButton.textContent = 'RECORD CLIP';
+		this.clipRecordButton.setAttribute('aria-pressed', 'false');
+		this.clipRecordButton.title =
+			'Record up to 30 seconds of gameplay video. The clip stays on this device.';
+		this.clipRecordButton.style.cssText =
+			'min-width:118px;padding:9px 12px;color:#f5f0e8;background:rgba(8,13,15,.92);' +
+			'border:1px solid rgba(230,197,107,.7);border-radius:18px;font:700 10px Arial,sans-serif;' +
+			'letter-spacing:.5px;cursor:pointer;pointer-events:auto';
+		this.clipRecordButton.addEventListener('click', () => this.clipRecordHandler());
 		this.actionRoot.appendChild(this.actionWheel);
+		this.actionRoot.appendChild(this.clipRecordButton);
 		this.actionRoot.appendChild(this.actionToggle);
 		document.body.appendChild(this.actionRoot);
 		document.addEventListener('keydown', (event) =>
@@ -542,6 +557,21 @@ export class LagosHUD
 	public setActionHandler(handler: (action: LagosHUDAction) => void): void
 	{
 		this.actionHandler = handler;
+	}
+
+	public setClipRecordHandler(handler: () => void): void
+	{
+		this.clipRecordHandler = handler;
+	}
+
+	public setClipRecording(recording: boolean): void
+	{
+		this.clipRecordButton.textContent = recording ? 'STOP & SAVE CLIP' : 'RECORD CLIP';
+		this.clipRecordButton.setAttribute('aria-pressed', String(recording));
+		this.clipRecordButton.style.color = recording ? '#fff1ed' : '#f5f0e8';
+		this.clipRecordButton.style.borderColor = recording ? '#f07862' : 'rgba(230,197,107,.7)';
+		this.clipRecordButton.style.background = recording ?
+			'rgba(100,30,25,.94)' : 'rgba(8,13,15,.92)';
 	}
 
 	public setCampaignPrompt(prompt: string): void

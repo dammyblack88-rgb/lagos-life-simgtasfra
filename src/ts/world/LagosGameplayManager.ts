@@ -8,6 +8,7 @@ import { LagosPolicePursuit } from '../characters/character_ai/LagosPolicePursui
 import { IUpdatable } from '../interfaces/IUpdatable';
 import { DanfoBus, IDanfoBusServices } from '../vehicles/DanfoBus';
 import { LagosHUD, LagosHUDAction, LagosRadarContact } from './LagosHUD';
+import { LagosClipRecorder } from './LagosClipRecorder';
 import { PossessableController } from './PossessableController';
 import {
 	CharacterModel,
@@ -55,6 +56,7 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 	private hud: LagosHUD;
 	private enabled: boolean;
 	private life: GlobalLifeSystem;
+	private clipRecorder: LagosClipRecorder;
 	private fallbackWallet: number = 2000;
 	private player: Character;
 	private pendingDanfoPlayer: Character;
@@ -94,6 +96,12 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 		this.life = life;
 		this.hud = new LagosHUD(enabled);
 		this.hud.setActionHandler((action) => this.onHudAction(action));
+		this.clipRecorder = new LagosClipRecorder(
+			world.renderer.domElement,
+			(recording) => this.hud.setClipRecording(recording),
+			(message) => this.hud.notify(message)
+		);
+		this.hud.setClipRecordHandler(() => this.clipRecorder.toggle());
 		this.bodySwapController = new PossessableController(
 			world,
 			(message) => this.notify(message),
