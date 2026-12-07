@@ -97,6 +97,29 @@ const localModelAssets = [];
 		});
 });
 
+[
+	'danfo_weathered.glb',
+	'keke_napep.glb'
+].forEach((fileName) => {
+	const filePath = path.join(publicModelsDirectory, fileName);
+	if (!fs.existsSync(filePath)) {
+		return;
+	}
+
+	const stem = fileName.replace(/\.glb$/i, '');
+	const slug = stem.toLowerCase().replace(/[^a-z0-9_-]+/g, '_');
+	const tags = stem.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+	localModelAssets.push({
+		id: 'aaa_custom_models_vehicles_root_' + slug,
+		category: 'vehicles',
+		region: 'NG_LAGOS',
+		url: '/public/models/' + encodeURIComponent(fileName),
+		size_bytes: fs.statSync(filePath).size,
+		tags: tags.concat(['vehicle', 'vehicles']),
+		preload: true
+	});
+});
+
 fs.mkdirSync(path.dirname(localModelManifestPath), { recursive: true });
 fs.writeFileSync(
 	localModelManifestPath,

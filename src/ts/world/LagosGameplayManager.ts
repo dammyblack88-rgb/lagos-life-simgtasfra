@@ -5,8 +5,10 @@ import { Character } from '../characters/Character';
 import { LagosCharacter } from '../characters/LagosCharacter';
 import { RandomBehaviour } from '../characters/character_ai/RandomBehaviour';
 import { LagosPolicePursuit } from '../characters/character_ai/LagosPolicePursuit';
+import { SeatType } from '../enums/SeatType';
 import { IUpdatable } from '../interfaces/IUpdatable';
 import { DanfoBus, IDanfoBusServices } from '../vehicles/DanfoBus';
+import { KekeNapep } from '../vehicles/KekeNapep';
 import { LagosHUD, LagosHUDAction, LagosRadarContact } from './LagosHUD';
 import { LagosClipRecorder } from './LagosClipRecorder';
 import { PossessableController } from './PossessableController';
@@ -354,7 +356,11 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 		return this.wallet;
 	}
 
-	public collectFare(character: Character, amount: number): boolean
+	public collectFare(
+		character: Character,
+		amount: number,
+		serviceName: 'Danfo bench fare' | 'Keke NAPEP fare' = 'Danfo bench fare'
+	): boolean
 	{
 		if (this.life !== undefined)
 		{
@@ -371,8 +377,11 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 			}
 			this.fallbackWallet -= amount;
 		}
-		this.notify('Paid ₦' + amount + ' for the Danfo bench.');
-		this.world.lagosStoryController.onGameplayEvent('danfo_fare_paid', amount);
+		this.notify('Paid ₦' + amount + ' for the ' + serviceName + '.');
+		if (serviceName === 'Danfo bench fare')
+		{
+			this.world.lagosStoryController.onGameplayEvent('danfo_fare_paid', amount);
+		}
 		return true;
 	}
 
@@ -925,6 +934,46 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 		let nearestDistance = 4;
 		this.world.vehicles.forEach((vehicle) =>
 		{
+			if (vehicle instanceof KekeNapep)
+			{
+				const driverSeat = vehicle.seats.filter(
+					(seat) => seat.type === SeatType.Driver
+				)[0];
+				const points: Array<{ name: string; label: string }> = [];
+				if (driverSeat !== undefined && driverSeat.occupiedBy === null)
+				{
+					points.push({ name: 'Keke_Driver_Entry', label: '[F] Drive Keke' });
+				}
+				vehicle.getPassengerSeats().forEach((seat) =>
+				{
+					if (seat.type !== SeatType.Passenger || seat.occupiedBy !== null)
+					{
+						return;
+					}
+					const side = seat.seatPointObject.name.indexOf('Left') >= 0 ?
+						'Left' : 'Right';
+					points.push({
+						name: 'Keke_Passenger_' + side + '_Entry',
+						label: '[G] Ride Keke ₦' + KekeNapep.fare
+					});
+				});
+				points.forEach((point) =>
+				{
+					const marker = vehicle.getObjectByName(point.name);
+					if (marker === undefined)
+					{
+						return;
+					}
+					const position = marker.getWorldPosition(this.radarTargetPosition);
+					const distance = position.distanceTo(playerPosition);
+					if (distance <= nearestDistance)
+					{
+						prompt = point.label;
+						nearestDistance = distance;
+					}
+				});
+				return;
+			}
 			if (!(vehicle instanceof DanfoBus))
 			{
 				return;

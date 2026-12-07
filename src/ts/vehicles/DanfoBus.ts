@@ -7,7 +7,11 @@ import { VehicleSeat } from './VehicleSeat';
 export interface IDanfoBusServices
 {
 	getWalletBalance(): number;
-	collectFare(character: Character, amount: number): boolean;
+	collectFare(
+		character: Character,
+		amount: number,
+		serviceName?: 'Danfo bench fare' | 'Keke NAPEP fare'
+	): boolean;
 	notify(message: string): void;
 }
 
@@ -348,6 +352,25 @@ export class DanfoBus extends Car
 		paidBench.userData.seat_type = SeatType.Passenger;
 		paidBench.userData.entry_points = benchEntry.name;
 
+		const driverCamera = DanfoBus.addMarker(
+			scene,
+			'Danfo_Driver_Camera',
+			0,
+			1.58,
+			1.38
+		);
+		driverCamera.userData.data = 'camera';
+		driverCamera.userData.camera_view = 'driver';
+		const passengerCamera = DanfoBus.addMarker(
+			scene,
+			'Danfo_Passenger_Camera',
+			0.12,
+			1.48,
+			-0.42
+		);
+		passengerCamera.userData.data = 'camera';
+		passengerCamera.userData.camera_view = 'passenger';
+
 		step.userData.boardingZone = 'conductor';
 		hitch.userData.boardingZone = 'rear-hitch';
 		frontBumper.userData.liveryDetail = true;
@@ -433,6 +456,7 @@ export class DanfoBus extends Car
 			character.controlledObject === this && character.occupyingSeat === this.paidBench
 		)[0];
 
+		this.setCameraView(passenger === undefined ? 'driver' : 'passenger');
 		if (passenger !== undefined && this.chargedPassengers.indexOf(passenger) === -1)
 		{
 			if (this.services.collectFare(passenger, DanfoBus.fare))
@@ -456,6 +480,10 @@ export class DanfoBus extends Car
 				{
 					keys: ['F'],
 					desc: 'Exit Danfo'
+				},
+				{
+					keys: ['V'],
+					desc: 'Toggle interior / chase view'
 				},
 				{
 					keys: ['Shift', '+', 'R'],
@@ -498,6 +526,7 @@ export class DanfoBus extends Car
 		const exitingCharacter = this.controllingCharacter;
 		super.forceCharacterOut();
 		this.setFirstPersonView(false);
+		this.setCameraView('driver');
 
 		if (exitingCharacter !== undefined)
 		{

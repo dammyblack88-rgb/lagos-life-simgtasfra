@@ -24,7 +24,8 @@ export abstract class Vehicle extends THREE.Object3D implements IWorldEntity
 	public seats: VehicleSeat[] = [];
 	public wheels: Wheel[] = [];
 	public drive: string;
-	public camera: any;
+	public camera: THREE.Object3D;
+	public passengerCamera: THREE.Object3D;
 	public world: World;
 	public help: THREE.AxesHelper;
 	public collision: CANNON.Body;
@@ -37,6 +38,7 @@ export abstract class Vehicle extends THREE.Object3D implements IWorldEntity
 	private modelContainer: THREE.Group;
 
 	private firstPerson: boolean = false;
+	private cameraView: 'driver' | 'passenger' = 'driver';
 
 	constructor(gltf: any, handlingSetup?: any)
 	{
@@ -193,10 +195,27 @@ export abstract class Vehicle extends THREE.Object3D implements IWorldEntity
 	public setFirstPersonView(value: boolean): void
 	{
 		this.firstPerson = value;
-		if (this.controllingCharacter !== undefined) this.controllingCharacter.modelContainer.visible = !value;
+		let character = this.controllingCharacter;
+		if (character === undefined && this.world !== undefined)
+		{
+			const activeCharacter = this.world.characters.filter(
+				(worldCharacter) => worldCharacter.controlledObject === this
+			)[0];
+			if (activeCharacter !== undefined)
+			{
+				character = activeCharacter;
+			}
+		}
+		if (character !== undefined)
+		{
+			character.modelContainer.visible = !value;
+		}
 
 		if (value)
 		{
+			const rear = new THREE.Vector3(0, 0, -1).applyQuaternion(this.quaternion);
+			this.world.cameraOperator.theta = Math.atan2(rear.x, rear.z) * 180 / Math.PI;
+			this.world.cameraOperator.phi = 0;
 			this.world.cameraOperator.setRadius(0, true);
 		}
 		else
@@ -209,6 +228,11 @@ export abstract class Vehicle extends THREE.Object3D implements IWorldEntity
 	public toggleFirstPersonView(): void
 	{
 		this.setFirstPersonView(!this.firstPerson);
+	}
+
+	public setCameraView(view: 'driver' | 'passenger'): void
+	{
+		this.cameraView = view;
 	}
 	
 	public triggerAction(actionName: string, value: boolean): void
@@ -262,13 +286,9 @@ export abstract class Vehicle extends THREE.Object3D implements IWorldEntity
 	{
 		if (this.firstPerson)
 		{
-			// this.world.cameraOperator.target.set(
-			//     this.position.x + this.camera.position.x,
-			//     this.position.y + this.camera.position.y,
-			//     this.position.z + this.camera.position.z
-			// );
-
-			let temp = new THREE.Vector3().copy(this.camera.position);
+			const camera = this.cameraView === 'passenger' &&
+				this.passengerCamera !== undefined ? this.passengerCamera : this.camera;
+			let temp = new THREE.Vector3().copy(camera.position);
 			temp.applyQuaternion(this.quaternion);
 			this.world.cameraOperator.target.copy(temp.add(this.position));
 		}
@@ -404,7 +424,16 @@ export abstract class Vehicle extends THREE.Object3D implements IWorldEntity
 					}
 					if (child.userData.data === 'camera')
 					{
-						this.camera = child;
+						const cameraView = String(child.userData.camera_view || child.name)
+							.toLowerCase();
+						if (cameraView.indexOf('passenger') !== -1)
+						{
+							this.passengerCamera = child;
+						}
+						else
+						{
+							this.camera = child;
+						}
 					}
 					if (child.userData.data === 'wheel')
 					{
@@ -436,6 +465,14 @@ export abstract class Vehicle extends THREE.Object3D implements IWorldEntity
 				}
 			}
 		});
+
+		if (this.camera === undefined)
+		{
+			this.camera = new THREE.Object3D();
+			this.camera.name = 'Vehicle_Driver_Camera_Fallback';
+			this.camera.position.set(0, 1.5, 0.15);
+			gltf.scene.add(this.camera);
+		}
 
 		if (this.collision.shapes.length === 0)
 		{

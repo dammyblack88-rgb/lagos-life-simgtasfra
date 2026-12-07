@@ -523,7 +523,7 @@
       "url": "/public/world-assets/vehicles/vehicle_nigerian_keke.glb",
       "sha256": "70ae81ec4b2376f772e84438002d14015668ca5db36a6c759d6484b3d1fb6950",
       "size_bytes": 23748,
-      "preload": false,
+      "preload": true,
       "source_file": null
     },
     {

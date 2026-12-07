@@ -801,9 +801,8 @@ export class Character extends THREE.Object3D implements IWorldEntity
 	
 			this.controlledObject = vehicle;
 			this.controlledObject.allowSleep(false);
-			vehicle.inputReceiverInit();
-	
 			vehicle.controllingCharacter = this;
+			vehicle.inputReceiverInit();
 		}
 	}
 

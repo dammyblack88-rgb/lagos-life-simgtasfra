@@ -15,6 +15,7 @@ import {
 } from '../lagos/ProceduralHuman';
 import { Car } from '../vehicles/Car';
 import { DanfoBus } from '../vehicles/DanfoBus';
+import { KekeNapep } from '../vehicles/KekeNapep';
 import { Vehicle } from '../vehicles/Vehicle';
 import { VehicleSeat } from '../vehicles/VehicleSeat';
 import { World } from './World';
@@ -617,7 +618,9 @@ export class LagosTrafficManager implements IUpdatable
 	): TrafficAgent
 	{
 		const agentCount = this.agents.length + this.ownedFleetAgents.length;
-		const isDanfo = policeTier === 0 && (ownedFleet || agentCount % 2 === 0);
+		const isKeke = policeTier === 0 && !ownedFleet && agentCount % 4 === 3;
+		const isDanfo = policeTier === 0 &&
+			(ownedFleet || (!isKeke && agentCount % 2 === 0));
 		const incidentType = this.selectTrafficIncident(
 			edge,
 			agentCount,
@@ -628,9 +631,16 @@ export class LagosTrafficManager implements IUpdatable
 			'vehicles',
 			['danfo', 'bus']
 		);
+		const kekeModelId = isKeke ? this.world.assetLoader.getLoadedAssetIdByTag(
+			'vehicles',
+			['keke']
+		) : undefined;
 		const model = isDanfo ?
 			DanfoBus.createModel(danfoModelId === undefined ?
 				undefined : this.world.assetLoader.cloneModel(danfoModelId)) :
+			isKeke ?
+				KekeNapep.createModel(kekeModelId === undefined ?
+					undefined : this.world.assetLoader.cloneModel(kekeModelId)) :
 			this.createCarModel(policeTier >= 5 ? 0x182b43 :
 				policeTier >= 3 ? 0x244d7a : 0x31588d, policeTier === 0);
 		if (policeTier > 0)
@@ -643,6 +653,8 @@ export class LagosTrafficManager implements IUpdatable
 		}
 		const vehicle = isDanfo ?
 			new DanfoBus(model, this.world.lagosGameplayManager) :
+			isKeke ?
+				new KekeNapep(model, this.world.lagosGameplayManager) :
 			new Car(model, policeTier > 0 ? 'commercial' : 'private');
 		const start = edge.coordinates[0];
 		const direction = edge.coordinates[1].clone().sub(start).setY(0).normalize();
@@ -686,11 +698,16 @@ export class LagosTrafficManager implements IUpdatable
 			animations: withRequiredCharacterAnimations(createLocomotionClips())
 		});
 		driver.userData.archetype = policeTier > 0 ? 'Police Pursuit Driver' : ownedFleet ?
-			'Fleet Danfo Driver' : isDanfo ? 'Danfo Driver' : 'Traffic Driver';
+			'Fleet Danfo Driver' : isDanfo ? 'Danfo Driver' :
+				isKeke ? 'Keke Driver' : 'Traffic Driver';
 		this.world.graphicsTierManager.registerAdaptiveMaterials(driver);
 		this.world.add(driver);
 		driver.teleportToVehicle(vehicle, driverSeat);
 		this.world.lagosGameplayManager.bodySwapController.register(driver, driver.userData.archetype);
+		if (vehicle instanceof KekeNapep)
+		{
+			this.createKekePassenger(vehicle, agentCount);
+		}
 
 		const agent: TrafficAgent = {
 			vehicle,
@@ -719,6 +736,39 @@ export class LagosTrafficManager implements IUpdatable
 			this.agents.push(agent);
 		}
 		return agent;
+	}
+
+	private createKekePassenger(vehicle: KekeNapep, index: number): void
+	{
+		const seat = vehicle.getPassengerSeats().filter(
+			(passengerSeat) => passengerSeat.occupiedBy === null
+		)[0];
+		if (seat === undefined)
+		{
+			return;
+		}
+
+		const passenger = new LagosCharacter({
+			scene: createProceduralHuman('Keke Passenger', index + 29),
+			animations: withRequiredCharacterAnimations(createLocomotionClips())
+		});
+		passenger.name = 'Lagos_Keke_Passenger_' + index;
+		passenger.userData.archetype = 'Keke Passenger';
+		this.world.graphicsTierManager.registerAdaptiveMaterials(passenger);
+		this.world.add(passenger);
+		passenger.setPhysicsEnabled(false);
+
+		vehicle.updateMatrixWorld(true);
+		passenger.position.copy(seat.seatPointObject.getWorldPosition(new THREE.Vector3()));
+		vehicle.attach(passenger);
+		passenger.position.set(
+			seat.seatPointObject.position.x,
+			seat.seatPointObject.position.y + 0.6,
+			seat.seatPointObject.position.z
+		);
+		passenger.occupySeat(seat);
+		passenger.setState(new Idle(passenger));
+		this.world.lagosGameplayManager.bodySwapController.register(passenger, 'Keke Passenger');
 	}
 
 	private selectTrafficIncident(
@@ -961,7 +1011,18 @@ export class LagosTrafficManager implements IUpdatable
 			return;
 		}
 
-		if (agent.vehicle.controllingCharacter !== agent.driver)
+		const driverSeat = agent.vehicle.seats.filter(
+			(seat) => seat.type === SeatType.Driver
+		)[0];
+		if (driverSeat === undefined || driverSeat.occupiedBy !== agent.driver)
+		{
+			return;
+		}
+		const controller = agent.vehicle.controllingCharacter;
+		if (controller !== undefined && controller !== agent.driver &&
+			!agent.vehicle.seats.some((seat) =>
+				seat !== driverSeat && seat === controller.occupyingSeat
+			))
 		{
 			return;
 		}
