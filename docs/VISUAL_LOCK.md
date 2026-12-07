@@ -1,0 +1,99 @@
+# Visual Upgrade Lock
+
+This note records the current procedural visual pass so later edits can extend
+it without replacing existing ONE WORLD gameplay or offline map systems.
+
+## Updated systems
+
+- `src/ts/world/GraphicsTierManager.ts` provides four switchable atmosphere
+  moods: golden hour, daylight, dusk, and neon night. Golden hour uses dusty
+  amber `FogExp2`, a warm `#ffdfa8` directional sun, and a cool `#87a8d0`
+  hemisphere sky fill. It builds a local equirectangular sky/reflection source,
+  converts it to a PMREM only for Ultra PBR, and adjusts ACES exposure,
+  district haze, sky lighting, and night lamps. Dev Mode keeps shadow maps off.
+- `src/ts/lagos/LagosSurfaceTextures.ts` generates weathered asphalt, concrete,
+  facade, terracotta-roof, and corrugated-metal-roof textures. Road detail
+  includes cracks, aggregate, stains, and tire-wear bands. Dev Mode stays at
+  512 px texture resolution; Ultra PBR uses up to 1024 px for albedo and 512 px
+  for detail maps.
+- `src/ts/lagos/RealLagosChunkBuilder.ts` extends the existing chunk queue with
+  OSM-tagged named-place plaques and bus-stop headers, green highway boards,
+  periodic police/LASTMA booths and shared procedural roadside ads for an
+  energy drink, mobile service, cement supplier, and local shops, plus
+  lightweight high-voltage pylon/wire geometry. Commercial footprints receive
+  shared instanced shop signs; balcony slabs now have instanced metal grilles.
+  Low-rise residential footprints now get
+  shared, instanced rooftop water tanks with deterministic placement, giving
+  compounds a familiar Lagos rooftop silhouette without per-building draw
+  calls. Road median paint remains visible when an imported median model
+  replaces the procedural curb; lane paint is muted and intermittently worn.
+  Utility poles, market umbrellas, and billboard supports use shared geometry
+  and instancing where practical; street-sign planes reuse geometry while
+  keeping their individual text canvases. New roadside assets use bounded
+  per-chunk placement and remain on the existing background-prop queue.
+- `src/ts/world/World.ts` caps renderer and post-processing pixel ratio at
+  1.25, including later graphics-tier changes, to bound integrated-GPU fill
+  cost.
+- `src/ts/lagos/ProceduralHuman.ts` adds restrained gait counter-rotation,
+  changing elbow flex, and foot roll to the existing walk/run/sprint clips.
+  These improve the existing procedural rig's motion but do not replace
+  authored animation clips or make the characters photoreal.
+- `public/models/` contains six Draco-compressed starter GLBs. The
+  `public/MANIFEST/world_manifest.json` catalog also includes these and
+  published factory assets. `AssetLoader` fetches and polls the manifest,
+  preloads the starter models through Three.js GLTF/Draco loaders, and
+  deduplicates streamed model loads. Danfo traffic, streamed road medians and
+  NEPA poles, construction supplies, and selected manifest-tagged street
+  assets use the models with procedural fallbacks. The Workshop and game
+  resolve loaders and renderers against one Three.js module instance to keep
+  decoded geometry renderable. Build scripts stage the Draco decoder files in
+  `public/vendor/draco/`, with their Apache 2.0 license, so compressed GLBs
+  work in development and static builds. Start
+  `tools/asset_factory/watch_factory.ps1` to publish new local Blender GLBs
+  from the factory input folders.
+- `public/models/sedan_taxi.glb` is a supplied taxi-sedan visual, decimated to
+  about 22,359 triangles and Draco-compressed. `AssetLoader` preloads it for
+  ordinary civilian traffic; police and owned cars retain their existing
+  visuals, while procedural vehicle physics, collision, and seat markers stay
+  in place. The loader also preserves GLTF animation clips and uses
+  `SkeletonUtils` when cloning models with skinned meshes.
+- `src/ts/world/GraphicsTierManager.ts` uses ACES filmic tone mapping with
+  1.15 exposure for the default golden-hour mood. Dev Mode continues to disable
+  real-time shadow maps and cap pixel ratio; the added facade details and signs
+  use shared materials and instanced geometry.
+- `src/ts/world/LagosStreetLifeAndStory.ts` adds Black Stallion Energy Drink to
+  the roadside kiosk menu. Buying it deducts ₦450, restores 28 Energy, persists
+  the life state, and refreshes the existing identity/HUD.
+- `src/ts/world/LagosPauseMenu.ts` and `src/ts/world/World.ts` expose atmosphere
+  selection in the existing pause-menu graphics/audio settings.
+
+## Constraints and truthfulness
+
+- Keep the story controller, cutscenes, dynamic events, traffic, HUD, save
+  state, and `map_packs/` intact. These visuals are extensions, not replacements.
+- Runtime map geometry is supplied by the offline OSM packs. Named signs are
+  shown only when the local OSM feature has a usable name and relevant tag.
+- Generic directional boards, police/LASTMA booth placements, pylon geometry,
+  and billboard placements are procedural set dressing; they are not claims of
+  surveyed real-world positions or official traffic guidance.
+- The six GLBs are deliberately low-poly starter assets. They are not
+  photoreal, manufacturer-accurate, or evidence of surveyed object locations.
+- The supplied taxi sedan is a visual upgrade, not a fully animated vehicle:
+  its wheels are static, and no target-device performance measurement has been
+  made for it.
+- The new roadside ads and shop signs are fictional procedural set dressing;
+  they do not represent real advertisers, surveyed businesses, or official
+  branding.
+- OSM coverage and building attributes vary. This visual pass does not make the
+  map a complete or survey-accurate digital twin, and does not add paid APIs,
+  subscriptions, network map requests, or asset dependencies.
+- Keep Dev Mode as the modest-hardware default. Ultra PBR is optional and costs
+  more GPU memory and rendering time; no target-device FPS has been measured
+  for this change. Balanced and Ultra may still enable their existing shadow
+  maps; this pass adds no new real-time shadow casters.
+
+## Verification
+
+The production bundle is generated with `npm run build`. Source files remain
+the editable authority; `build/` is generated output and should be regenerated
+after visual-source changes.

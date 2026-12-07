@@ -1,0 +1,158 @@
+{
+  "openings": [
+    {
+      "id": "abuja_night_bus_ambush",
+      "life_path_id": "street_hustler",
+      "title": "The Bag on Maryland Road",
+      "duration_seconds": 13,
+      "dialogue": [
+        { "speaker": "Passenger", "language": "English", "line": "The Abuja coach rolls into Maryland as the morning traffic wakes up.", "subtitle_en": "A new arrival steps into Lagos with one travel bag." },
+        { "speaker": "Tout", "language": "Nigerian Pidgin", "line": "Oga, check that bus conductor for your change!", "subtitle_en": "The tout distracts the newcomer and grabs the bag." },
+        { "speaker": "Street Voice", "language": "Nigerian Pidgin", "line": "Thief! E don enter traffic!", "subtitle_en": "The tout runs into the Maryland and Oshodi traffic. Chase him!" }
+      ]
+    },
+    {
+      "id": "mainland_morning_grind",
+      "life_path_id": "working_class",
+      "title": "6:00 AM Mainland Grind",
+      "duration_seconds": 12,
+      "dialogue": [
+        { "speaker": "Alarm", "language": "English", "line": "Six o'clock. Another Mainland morning.", "subtitle_en": "The day starts in a modest rented room." },
+        { "speaker": "Caretaker", "language": "Nigerian Pidgin", "line": "Rent no go pay itself o!", "subtitle_en": "The caretaker reminds you that rent is due." },
+        { "speaker": "Neighbour", "language": "Nigerian Pidgin", "line": "Buy food for road, make you no miss work!", "subtitle_en": "Grab breakfast and get across town on time." }
+      ]
+    },
+    {
+      "id": "ikeja_airport_vip_arrival",
+      "life_path_id": "rich_parents",
+      "title": "Ikeja Airport VIP Arrival",
+      "duration_seconds": 12,
+      "dialogue": [
+        { "speaker": "Airport Host", "language": "English", "line": "Welcome home. Your family's car is waiting at the curb.", "subtitle_en": "A driver is waiting outside Murtala Muhammed Airport." },
+        { "speaker": "Family Driver", "language": "Nigerian Pidgin", "line": "Madam say make we go straight to the Island.", "subtitle_en": "Your family wants you at the waterfront apartment." },
+        { "speaker": "Dare", "language": "English", "line": "The city is moving already. Let's see what needs handling.", "subtitle_en": "The first family pickup is waiting on the radar." }
+      ]
+    },
+    {
+      "id": "ancestral_estate_deed",
+      "life_path_id": "ancestral_inheritance",
+      "title": "The Estate Deed",
+      "duration_seconds": 12,
+      "dialogue": [
+        { "speaker": "Family Elder", "language": "Yoruba", "line": "Ilé yìí jẹ́ ti ìdílé wa.", "subtitle_en": "This compound belongs to our family." },
+        { "speaker": "Estate Lawyer", "language": "English", "line": "The deed is yours, along with its upkeep and obligations.", "subtitle_en": "Review the estate papers and plan the maintenance." },
+        { "speaker": "Family Elder", "language": "Nigerian Pidgin", "line": "If you want lead, start by serving your people.", "subtitle_en": "Your inheritance can become a platform for public service." }
+      ]
+    }
+  ],
+  "chapters": [
+    {
+      "chapter_number": 1,
+      "title": "First Naira on Ikorodu Road",
+      "unlocks": ["Street hustle board", "Maryland and Oshodi routes"],
+      "missions": [
+        {
+          "mission_id": "chapter_01_first_naira",
+          "title": "A Place in the City",
+          "wanted_level_max": 3,
+          "objectives": [
+            { "id": "finish_opening", "text": "Finish your origin-specific Lagos opening.", "trigger": "opening_complete" },
+            { "id": "recover_travel_bag", "text": "Catch the tout and recover your travel bag.", "trigger": "bag_recovered", "life_paths": ["street_hustler"] },
+            { "id": "buy_breakfast", "text": "Buy a hot street meal before your shift.", "trigger": "food_purchased", "life_paths": ["working_class"] },
+            { "id": "meet_driver", "text": "Meet your family driver at the pickup point.", "trigger": "vip_pickup", "life_paths": ["rich_parents"] },
+            { "id": "review_deed", "text": "Review and record the inherited estate deed.", "trigger": "estate_deed_reviewed", "life_paths": ["ancestral_inheritance"] },
+            { "id": "earn_first_income", "text": "Earn your first Naira through work or a street opportunity.", "trigger": "income_earned" },
+            { "id": "board_danfo", "text": "Board a Danfo and pay the ₦400 fare.", "trigger": "danfo_fare_paid", "fare_amount": 400 },
+            { "id": "hitch_danfo", "text": "Try a risky rear-bumper hitch through the traffic.", "trigger": "rear_bumper_hitch" }
+          ],
+          "dialogue": [
+            { "speaker": "Mama Sade", "language": "Nigerian Pidgin", "line": "Lagos no dey wait for anybody!", "subtitle_en": "Lagos waits for no one." },
+            { "speaker": "Danfo Conductor", "language": "Nigerian Pidgin", "line": "Maryland! Oshodi! Enter sharp-sharp!", "subtitle_en": "Maryland and Oshodi! Come aboard!" }
+          ]
+        }
+      ]
+    },
+    {
+      "chapter_number": 2,
+      "title": "Keys & Concrete Home Build",
+      "unlocks": ["Property investments", "Home construction permits"],
+      "missions": [
+        {
+          "mission_id": "chapter_02_keys_and_concrete",
+          "title": "A Foundation of Your Own",
+          "wanted_level_max": 3,
+          "objectives": [
+            { "id": "clear_plot", "text": "Clear a construction plot and claim the site.", "trigger": "site_cleared" },
+            { "id": "build_foundation", "text": "Place your first concrete foundation stage.", "trigger": "construction_stage" },
+            { "id": "work_shift", "text": "Complete a paid company shift or remote task.", "trigger": "corporate_shift" }
+          ],
+          "dialogue": [
+            { "speaker": "Site Foreman", "language": "Nigerian Pidgin", "line": "No be today house dey finish; one block at a time.", "subtitle_en": "A home is built one block at a time." },
+            { "speaker": "Caretaker", "language": "English", "line": "Keep your keys safe. This place is becoming yours.", "subtitle_en": "The first foundation is down." }
+          ]
+        }
+      ]
+    },
+    {
+      "chapter_number": 3,
+      "title": "Third Mainland Police Escape",
+      "unlocks": ["Performance sedan", "Checkpoint encounters"],
+      "unlock_fast_car": true,
+      "missions": [
+        {
+          "mission_id": "chapter_03_third_mainland_escape",
+          "title": "Lose the Checkpoint",
+          "wanted_level_max": 3,
+          "objectives": [
+            { "id": "trigger_checkpoint", "text": "Draw attention at a road checkpoint, then find cover.", "trigger": "street_conflict" },
+            { "id": "escape_by_body_swap", "text": "Stay body-swapped for 10 seconds while Wanted is 1–3.", "trigger": "body_swap", "duration_seconds": 10, "min_wanted": 1, "max_wanted": 3 }
+          ],
+          "dialogue": [
+            { "speaker": "LASTMA Officer", "language": "Yoruba", "line": "E jowo, e kuro l'ona!", "subtitle_en": "Please, clear the road." },
+            { "speaker": "Street Voice", "language": "Nigerian Pidgin", "line": "Blend with the crowd before dem see you!", "subtitle_en": "Use a body-swap to escape the pursuit." }
+          ]
+        }
+      ]
+    },
+    {
+      "chapter_number": 4,
+      "title": "Boarding Gate LOS",
+      "unlocks": ["LOS flight board", "Verified destination map packs"],
+      "missions": [
+        {
+          "mission_id": "chapter_04_boarding_gate",
+          "title": "Choose Your Next Horizon",
+          "wanted_level_max": 3,
+          "objectives": [
+            { "id": "review_flights", "text": "Open the LOS departure board and check available destinations.", "trigger": "travel_board_opened" },
+            { "id": "complete_flight", "text": "Complete a flight only when its destination map pack is available.", "trigger": "flight_booked" }
+          ],
+          "dialogue": [
+            { "speaker": "Airport Clerk", "language": "Nigerian Pidgin", "line": "Check the route and confirm say the destination map dey ready.", "subtitle_en": "Only destinations with installed map packs can be reached." },
+            { "speaker": "Dare", "language": "English", "line": "One verified city at a time. The wider world comes next.", "subtitle_en": "Travel is tied to installed, available map data." }
+          ]
+        }
+      ]
+    },
+    {
+      "chapter_number": 5,
+      "title": "Governor & Presidential Campaign",
+      "unlocks": ["Community campaign events", "Governor and presidential platform"],
+      "missions": [
+        {
+          "mission_id": "chapter_05_public_service",
+          "title": "A Voice for the City",
+          "wanted_level_max": 3,
+          "objectives": [
+            { "id": "join_campaign", "text": "Attend a community campaign meeting and hear the local priorities.", "trigger": "election_campaign" },
+            { "id": "serve_the_city", "text": "Build your standing through work, property, and public service.", "trigger": "corporate_shift" }
+          ],
+          "dialogue": [
+            { "speaker": "Community Organizer", "language": "English", "line": "A city is changed by the people who show up.", "subtitle_en": "Listen to the neighbourhood before making promises." },
+            { "speaker": "Dare", "language": "Nigerian Pidgin", "line": "Make we build the city we want to live in.", "subtitle_en": "The campaign begins with service to the community." }
+          ]
+        }
+      ]
+    }
+  ]
+}

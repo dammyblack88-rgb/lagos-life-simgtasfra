@@ -1,0 +1,25 @@
+*.js linguist-detectable=false
+# Editable Blender scenes and source/runtime model assets.
+*.blend filter=lfs diff=lfs merge=lfs -text lockable
+*.glb filter=lfs diff=lfs merge=lfs -text
+*.gltf filter=lfs diff=lfs merge=lfs -text
+*.fbx filter=lfs diff=lfs merge=lfs -text
+# Source audio and texture assets. Generated build and deploy outputs are excluded below.
+*.wav filter=lfs diff=lfs merge=lfs -text
+*.mp3 filter=lfs diff=lfs merge=lfs -text
+*.png filter=lfs diff=lfs merge=lfs -text
+*.jpg filter=lfs diff=lfs merge=lfs -text
+*.jpeg filter=lfs diff=lfs merge=lfs -text
+*.webp filter=lfs diff=lfs merge=lfs -text
+*.exr filter=lfs diff=lfs merge=lfs -text
+*.hdr filter=lfs diff=lfs merge=lfs -text
+*.tif filter=lfs diff=lfs merge=lfs -text
+*.tiff filter=lfs diff=lfs merge=lfs -text
+*.ktx2 filter=lfs diff=lfs merge=lfs -text
+# Map sources stay readable in Git but can be locked while being edited.
+map_packs/*.geojson lockable
+map_packs/*.json lockable
+public/data/lagos/osm/*.json lockable
+# Never put generated browser bundles, maps, caches, or deployments in LFS.
+build/** -filter -diff -merge -text -lockable
+dist/** -filter -diff -merge -text -lockable

@@ -1,0 +1,784 @@
+{
+  "schema_version": 1,
+  "project": "ONE_WORLD",
+  "updated_utc": "2026-12-06T17:15:10+00:00",
+  "assets": [
+    {
+      "id": "ow_lagos_bridge",
+      "category": "bridges",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "bridges",
+        "lagos",
+        "procedural"
+      ],
+      "file": "OUTPUT/bridges/ow_lagos_bridge.glb",
+      "url": "/public/world-assets/bridges/ow_lagos_bridge.glb",
+      "sha256": "c82baa97ceb164f8502969fe65a06360f9bb78b7ec65e62015dcfe46c7fd11e0",
+      "size_bytes": 7844,
+      "preload": false,
+      "source_file": null
+    },
+    {
+      "id": "factory_building_nigerian_bungalow",
+      "category": "buildings",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "building",
+        "buildings",
+        "bungalow",
+        "nigerian"
+      ],
+      "file": "OUTPUT/building_nigerian_bungalow.glb",
+      "url": "/public/world-assets/buildings/building_nigerian_bungalow.glb",
+      "sha256": "7294102c10e47f82af958af941a9ec431a9119a751e0826024c1747aa94f0085",
+      "size_bytes": 97064,
+      "preload": false,
+      "source_file": null
+    },
+    {
+      "id": "factory_building_nigerian_shop_row",
+      "category": "buildings",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "building",
+        "buildings",
+        "nigerian",
+        "row",
+        "shop"
+      ],
+      "file": "OUTPUT/building_nigerian_shop_row.glb",
+      "url": "/public/world-assets/buildings/building_nigerian_shop_row.glb",
+      "sha256": "9b68c340cdb1897b768d2974d72aadf03ff9d7b03d8490cf7dde1ffd9f45f00d",
+      "size_bytes": 38368,
+      "preload": false,
+      "source_file": null
+    },
+    {
+      "id": "factory_building_nigerian_storey_house",
+      "category": "buildings",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "building",
+        "buildings",
+        "house",
+        "nigerian",
+        "storey"
+      ],
+      "file": "OUTPUT/building_nigerian_storey_house.glb",
+      "url": "/public/world-assets/buildings/building_nigerian_storey_house.glb",
+      "sha256": "7a32f840e00c9eabb2ed327839111c053796c81aac8f85390e4811e3f8bdd623",
+      "size_bytes": 44904,
+      "preload": false,
+      "source_file": null
+    },
+    {
+      "id": "ow_nigerian_residential_building",
+      "category": "buildings",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "buildings",
+        "lagos",
+        "procedural"
+      ],
+      "file": "OUTPUT/buildings/ow_nigerian_residential_building.glb",
+      "url": "/public/world-assets/buildings/ow_nigerian_residential_building.glb",
+      "sha256": "0d605b63e8d61bb2b2c0f4230dc65dd092e7952cbe7152416ab918a2987e5d55",
+      "size_bytes": 14472,
+      "preload": false,
+      "source_file": null
+    },
+    {
+      "id": "ow_lagos_street_tree",
+      "category": "environment",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "environment",
+        "lagos",
+        "procedural"
+      ],
+      "file": "OUTPUT/environment/ow_lagos_street_tree.glb",
+      "url": "/public/world-assets/environment/ow_lagos_street_tree.glb",
+      "sha256": "a694f4bacbdf0e5392e764210a062d940f279ecbaf107b99a693ef2bb0d7885a",
+      "size_bytes": 17352,
+      "preload": false,
+      "source_file": null
+    },
+    {
+      "id": "factory_environment_nigerian_palm",
+      "category": "environment",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "environment",
+        "nigerian",
+        "palm"
+      ],
+      "file": "OUTPUT/environment_nigerian_palm.glb",
+      "url": "/public/world-assets/environment/environment_nigerian_palm.glb",
+      "sha256": "551980e21d871d5c1f13b47bcc95bda6fda717ea5927d32aa5e2bc5736b8a6c0",
+      "size_bytes": 35048,
+      "preload": false,
+      "source_file": null
+    },
+    {
+      "id": "ow_pothole",
+      "category": "incidents",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "incidents",
+        "lagos",
+        "procedural"
+      ],
+      "file": "OUTPUT/incidents/ow_pothole.glb",
+      "url": "/public/world-assets/incidents/ow_pothole.glb",
+      "sha256": "8c068515b77beccbc68a50cc143e1525f0a9f7a3bcc368d146878efb2d8a72f2",
+      "size_bytes": 2096,
+      "preload": false,
+      "source_file": null
+    },
+    {
+      "id": "factory_infrastructure_flyover_deck",
+      "category": "infrastructure",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "deck",
+        "flyover",
+        "infrastructure"
+      ],
+      "file": "OUTPUT/infrastructure_flyover_deck.glb",
+      "url": "/public/world-assets/infrastructure/infrastructure_flyover_deck.glb",
+      "sha256": "de061cce6743bd1fe38a972de42e3e73c1f379934e1c81b05e61ae855b8a71e2",
+      "size_bytes": 13436,
+      "preload": false,
+      "source_file": null
+    },
+    {
+      "id": "factory_infrastructure_flyover_pier",
+      "category": "infrastructure",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "flyover",
+        "infrastructure",
+        "pier"
+      ],
+      "file": "OUTPUT/infrastructure_flyover_pier.glb",
+      "url": "/public/world-assets/infrastructure/infrastructure_flyover_pier.glb",
+      "sha256": "32b3e3e96de76cec61ec81a5b06491329a933fd95ed08784b207ff83054c7b9d",
+      "size_bytes": 18052,
+      "preload": false,
+      "source_file": null
+    },
+    {
+      "id": "ow_lagos_market_stall",
+      "category": "markets",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "markets",
+        "lagos",
+        "procedural"
+      ],
+      "file": "OUTPUT/markets/ow_lagos_market_stall.glb",
+      "url": "/public/world-assets/markets/ow_lagos_market_stall.glb",
+      "sha256": "aeca7ae9582f0ff62c4641b56bf0088a38dabd0450aad30faaf2ac98d5ace8f1",
+      "size_bytes": 69840,
+      "preload": false,
+      "source_file": null
+    },
+    {
+      "id": "factory_prop_concrete_block_stack",
+      "category": "street_props",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "block",
+        "concrete",
+        "prop",
+        "stack",
+        "street_props"
+      ],
+      "file": "OUTPUT/prop_concrete_block_stack.glb",
+      "url": "/public/world-assets/street_props/prop_concrete_block_stack.glb",
+      "sha256": "eb0c6ff8294e25d813d53a108a375659c109600c4ec48b64a5063b0a38fe560b",
+      "size_bytes": 85520,
+      "preload": false,
+      "source_file": null
+    },
+    {
+      "id": "factory_prop_electricity_pole",
+      "category": "street_props",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "electricity",
+        "pole",
+        "prop",
+        "street_props"
+      ],
+      "file": "OUTPUT/prop_electricity_pole.glb",
+      "url": "/public/world-assets/street_props/prop_electricity_pole.glb",
+      "sha256": "0c78ee6d5701517b456b2f98cab988bc7abd1bad8fbfd0e3eb5d483e72b8e84f",
+      "size_bytes": 14976,
+      "preload": false,
+      "source_file": null
+    },
+    {
+      "id": "factory_prop_market_stall",
+      "category": "markets",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "market",
+        "markets",
+        "prop",
+        "stall"
+      ],
+      "file": "OUTPUT/prop_market_stall.glb",
+      "url": "/public/world-assets/markets/prop_market_stall.glb",
+      "sha256": "3f32583693c9d70fabc998b9c8735afe4e3567886aafc069bd90d18045639d61",
+      "size_bytes": 16524,
+      "preload": false,
+      "source_file": null
+    },
+    {
+      "id": "factory_prop_sand_pile",
+      "category": "street_props",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "pile",
+        "prop",
+        "sand",
+        "street_props"
+      ],
+      "file": "OUTPUT/prop_sand_pile.glb",
+      "url": "/public/world-assets/street_props/prop_sand_pile.glb",
+      "sha256": "f60dc920d8938504511f0afacf57a1f0dcb546099ae8faa434162515c170e269",
+      "size_bytes": 17892,
+      "preload": false,
+      "source_file": null
+    },
+    {
+      "id": "factory_prop_streetlight",
+      "category": "street_props",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "prop",
+        "street_props",
+        "streetlight"
+      ],
+      "file": "OUTPUT/prop_streetlight.glb",
+      "url": "/public/world-assets/street_props/prop_streetlight.glb",
+      "sha256": "7769ee4d8e2ea5fc2afb2f610baea9df5a761bc52ef826cb01803e9309f926cd",
+      "size_bytes": 14088,
+      "preload": false,
+      "source_file": null
+    },
+    {
+      "id": "factory_road_asphalt_two_lane",
+      "category": "roads",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "asphalt",
+        "lane",
+        "road",
+        "roads",
+        "two"
+      ],
+      "file": "OUTPUT/road_asphalt_two_lane.glb",
+      "url": "/public/world-assets/roads/road_asphalt_two_lane.glb",
+      "sha256": "d45fc0c7414880f20190f2576de578eee6197f0194dc886eaca9ee45972f935c",
+      "size_bytes": 15712,
+      "preload": false,
+      "source_file": null
+    },
+    {
+      "id": "factory_road_open_drain_segment",
+      "category": "roads",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "drain",
+        "open",
+        "road",
+        "roads",
+        "segment"
+      ],
+      "file": "OUTPUT/road_open_drain_segment.glb",
+      "url": "/public/world-assets/roads/road_open_drain_segment.glb",
+      "sha256": "8119ff25b5b6c18aacf552c63cb047a46444e7ed7306b2efde9c82d04f7b6d0e",
+      "size_bytes": 14044,
+      "preload": false,
+      "source_file": null
+    },
+    {
+      "id": "ow_lagos_road_section",
+      "category": "roads",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "roads",
+        "lagos",
+        "procedural"
+      ],
+      "file": "OUTPUT/roads/ow_lagos_road_section.glb",
+      "url": "/public/world-assets/roads/ow_lagos_road_section.glb",
+      "sha256": "69716b9c6720cdf82291eef9392efc0064c738b54c729cb8ff1e1bde5d60c2fd",
+      "size_bytes": 12640,
+      "preload": false,
+      "source_file": null
+    },
+    {
+      "id": "ow_bus_stop",
+      "category": "street_furniture",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "street_furniture",
+        "lagos",
+        "procedural"
+      ],
+      "file": "OUTPUT/street_furniture/ow_bus_stop.glb",
+      "url": "/public/world-assets/street_furniture/ow_bus_stop.glb",
+      "sha256": "337ab73b3c5f768b914e53168970c92488784ea08e5b9310deea4e64507aabca",
+      "size_bytes": 3732,
+      "preload": false,
+      "source_file": null
+    },
+    {
+      "id": "factory_vehicle_lagos_danfo_minibus",
+      "category": "vehicles",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "danfo",
+        "lagos",
+        "minibus",
+        "vehicle",
+        "vehicles"
+      ],
+      "file": "OUTPUT/vehicle_lagos_danfo_minibus.glb",
+      "url": "/public/world-assets/vehicles/vehicle_lagos_danfo_minibus.glb",
+      "sha256": "fbc630d37b49dcc2d36303bd70362c86c698a17ab9d6e6e72c0baf86f63364fd",
+      "size_bytes": 48216,
+      "preload": false,
+      "source_file": null
+    },
+    {
+      "id": "factory_vehicle_nigerian_keke",
+      "category": "vehicles",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "keke",
+        "nigerian",
+        "vehicle",
+        "vehicles"
+      ],
+      "file": "OUTPUT/vehicle_nigerian_keke.glb",
+      "url": "/public/world-assets/vehicles/vehicle_nigerian_keke.glb",
+      "sha256": "70ae81ec4b2376f772e84438002d14015668ca5db36a6c759d6484b3d1fb6950",
+      "size_bytes": 23748,
+      "preload": false,
+      "source_file": null
+    },
+    {
+      "id": "factory_vehicle_nigerian_motorcycle",
+      "category": "vehicles",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "motorcycle",
+        "nigerian",
+        "vehicle",
+        "vehicles"
+      ],
+      "file": "OUTPUT/vehicle_nigerian_motorcycle.glb",
+      "url": "/public/world-assets/vehicles/vehicle_nigerian_motorcycle.glb",
+      "sha256": "cf3c05ba93ba4622239434d4d71a628dc588258c50aef69052e05962c2928658",
+      "size_bytes": 33996,
+      "preload": false,
+      "source_file": null
+    },
+    {
+      "id": "ow_lagos_danfo",
+      "category": "vehicles",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "vehicles",
+        "lagos",
+        "procedural"
+      ],
+      "file": "OUTPUT/vehicles/ow_lagos_danfo.glb",
+      "url": "/public/world-assets/vehicles/ow_lagos_danfo.glb",
+      "sha256": "d9dba23826d43553f4ce462141c48189d1c1cbeb46cb59c76cf65bf0fe1d1d66",
+      "size_bytes": 29508,
+      "preload": false,
+      "source_file": null
+    },
+    {
+      "id": "ow_nigerian_keke",
+      "category": "vehicles",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "vehicles",
+        "lagos",
+        "procedural"
+      ],
+      "file": "OUTPUT/vehicles/ow_nigerian_keke.glb",
+      "url": "/public/world-assets/vehicles/ow_nigerian_keke.glb",
+      "sha256": "784a713941f5b362bb99602fc4b8e5f20f25dfc770167269bf7f1a76506f9b01",
+      "size_bytes": 13400,
+      "preload": false,
+      "source_file": null
+    },
+    {
+      "id": "ow_lagoon_flood_patch",
+      "category": "water",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "water",
+        "lagos",
+        "procedural"
+      ],
+      "file": "OUTPUT/water/ow_lagoon_flood_patch.glb",
+      "url": "/public/world-assets/water/ow_lagoon_flood_patch.glb",
+      "sha256": "23ae5f43c9506fdfd96c4693b0cd3b09a159aeffc8ff694c911b48ea688e02c3",
+      "size_bytes": 2036,
+      "preload": false,
+      "source_file": null
+    },
+    {
+      "id": "block_wall",
+      "category": "props",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "block",
+        "props",
+        "wall"
+      ],
+      "file": "public/models/block_wall.glb",
+      "url": "/public/models/block_wall.glb",
+      "sha256": "fd7e163ea8078949201190930333fd0fe620824f97bc62de0300652ceefaae81",
+      "size_bytes": 13776,
+      "preload": true,
+      "source_file": null
+    },
+    {
+      "id": "cement_stack",
+      "category": "props",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "cement",
+        "props",
+        "stack"
+      ],
+      "file": "public/models/cement_stack.glb",
+      "url": "/public/models/cement_stack.glb",
+      "sha256": "e1bf1c5bb664ee650aa9d925b36e0d004a61dceccb68746b12570af7f108c6d8",
+      "size_bytes": 20812,
+      "preload": true,
+      "source_file": null
+    },
+    {
+      "id": "danfo_bus",
+      "category": "vehicles",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "bus",
+        "danfo",
+        "vehicles"
+      ],
+      "file": "public/models/danfo_bus.glb",
+      "url": "/public/models/danfo_bus.glb",
+      "sha256": "06b4f41b86bbe130072d6495c5978ba2b7c0a98e5d768963f78b94142325210e",
+      "size_bytes": 24596,
+      "preload": true,
+      "source_file": null
+    },
+    {
+      "id": "nepa_pole",
+      "category": "street_props",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "nepa",
+        "pole",
+        "street_props"
+      ],
+      "file": "public/models/nepa_pole.glb",
+      "url": "/public/models/nepa_pole.glb",
+      "sha256": "8a539341a0eacc589b3769e96d51b3a339cc0f40a621da6afad377a7ea92d7af",
+      "size_bytes": 10684,
+      "preload": true,
+      "source_file": null
+    },
+    {
+      "id": "road_median",
+      "category": "roads",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "median",
+        "road",
+        "roads"
+      ],
+      "file": "public/models/road_median.glb",
+      "url": "/public/models/road_median.glb",
+      "sha256": "737fbffad578a04a6c9e0645feb3ca833dfc529065a6c7fe82d2f850353826e9",
+      "size_bytes": 4548,
+      "preload": true,
+      "source_file": null
+    },
+    {
+      "id": "sand_pile",
+      "category": "props",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "pile",
+        "props",
+        "sand"
+      ],
+      "file": "public/models/sand_pile.glb",
+      "url": "/public/models/sand_pile.glb",
+      "sha256": "97eb3692fa0285e73750a83add910b7898a9a716d9dedd5b7e1ca8e7dfe0ed83",
+      "size_bytes": 5156,
+      "preload": true,
+      "source_file": null
+    },
+    {
+      "id": "sedan_taxi",
+      "category": "vehicles",
+      "region": "NG_LAGOS",
+      "districts": [
+        "oshodi",
+        "maryland",
+        "surulere",
+        "third_mainland_bridge",
+        "lagos_lagoon"
+      ],
+      "tags": [
+        "sedan",
+        "taxi",
+        "vehicles"
+      ],
+      "file": "public/models/sedan_taxi.glb",
+      "url": "/public/models/sedan_taxi.glb",
+      "sha256": "148b0692a4663fdb9f89a37544a249f66547b30d3bbd382aa53781883c4e5441",
+      "size_bytes": 1696468,
+      "preload": true,
+      "source_file": null
+    }
+  ]
+}

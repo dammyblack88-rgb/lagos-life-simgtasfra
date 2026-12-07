@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_blank" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{width:100vw;min-height:100vh;margin:0;padding:0;background-color:#121318;color:#e3e1e9;-webkit-tap-highlight-color:transparent;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{"colors":{"tertiary-fixed":"#d4e4fa","on-tertiary":"#233143","tertiary-fixed-dim":"#b9c8de","on-error":"#690005","secondary-container":"#ee9800","on-primary-fixed-variant":"#93000b","inverse-primary":"#bf0715","tertiary-container":"#647387","on-tertiary-fixed-variant":"#39485a","outline":"#ac8884","on-tertiary-container":"#f6f8ff","tertiary":"#b9c8de","primary-container":"#dc2626","on-secondary-fixed":"#2a1700","on-background":"#e3e1e9","error":"#ffb4ab","surface-tint":"#ffb4ab","on-secondary":"#472a00","surface-container":"#1e1f25","on-secondary-container":"#5b3800","surface-dim":"#121318","primary-fixed":"#ffdad6","primary-fixed-dim":"#ffb4ab","surface-container-highest":"#34343a","surface":"#121318","surface-bright":"#38393f","inverse-surface":"#e3e1e9","primary":"#ffb4ab","inverse-on-surface":"#2f3036","on-primary-container":"#fff6f5","surface-container-high":"#292a2f","on-error-container":"#ffdad6","surface-container-low":"#1a1b21","on-secondary-fixed-variant":"#653e00","on-surface":"#e3e1e9","secondary":"#ffb95f","outline-variant":"#5c403c","on-surface-variant":"#e6bdb8","secondary-fixed-dim":"#ffb95f","surface-container-lowest":"#0d0e13","surface-variant":"#34343a","on-primary-fixed":"#410002","on-tertiary-fixed":"#0d1c2d","secondary-fixed":"#ffddb8","on-primary":"#690005","background":"#121318","error-container":"#93000a"},"borderRadius":{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},"spacing":{"margin":"1.25rem","space-md":"0.75rem","gutter":"1rem","space-sm":"0.5rem","space-lg":"1.25rem","space-xl":"2rem","space-xs":"0.25rem"},"fontFamily":{"body-sm":["Geist"],"label-lg":["JetBrains Mono"],"headline-lg":["Space Grotesk"],"body-lg":["Geist"],"headline-md":["Space Grotesk"],"label-md":["JetBrains Mono"],"headline-xl-mobile":["Space Grotesk"],"headline-xl":["Space Grotesk"],"body-md":["Geist"],"label-sm":["JetBrains Mono"]},"fontSize":{"body-sm":["12px",{"lineHeight":"18px","letterSpacing":"0.01em","fontWeight":"400"}],"label-lg":["13px",{"lineHeight":"16px","letterSpacing":"0.12em","fontWeight":"500"}],"headline-lg":["24px",{"lineHeight":"32px","letterSpacing":"0.04em","fontWeight":"600"}],"body-lg":["16px",{"lineHeight":"24px","letterSpacing":"0em","fontWeight":"400"}],"headline-md":["20px",{"lineHeight":"28px","letterSpacing":"0.02em","fontWeight":"500"}],"label-md":["11px",{"lineHeight":"14px","letterSpacing":"0.16em","fontWeight":"500"}],"headline-xl-mobile":["28px",{"lineHeight":"36px","letterSpacing":"0.06em","fontWeight":"700"}],"headline-xl":["40px",{"lineHeight":"48px","letterSpacing":"0.08em","fontWeight":"700"}],"body-md":["14px",{"lineHeight":"20px","letterSpacing":"0.01em","fontWeight":"400"}],"label-sm":["9px",{"lineHeight":"12px","letterSpacing":"0.2em","fontWeight":"600"}]}}}};</script><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface text-on-surface font-body-md text-body-md flex flex-col min-h-screen relative selection:bg-primary-container selection:text-on-primary-container"><div class="pointer-events-none fixed inset-0 z-40 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(13,14,19,0.95)_100%)]"></div><main class="flex flex-col relative w-full min-h-screen bg-surface pt-safe pb-safe"><div class="flex flex-col w-full text-on-surface select-none pb-8">
+<!-- Top Telemetry & Status HUD Bar -->
+<header class="px-margin pt-2 pb-3 bg-surface-container-lowest/80 backdrop-blur-md rounded-b-xl flex flex-col gap-2.5">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="inline-block w-2 h-2 rounded-full bg-primary animate-pulse"></span>
+<span class="font-label-sm text-label-sm uppercase tracking-widest text-primary">LIVE INVENTORY // LAGOS OPERATIONAL</span>
+</div>
+<div class="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-surface-container-high">
+<span class="material-symbols-outlined text-secondary text-sm">shield_with_heart</span>
+<span class="font-label-sm text-label-sm text-secondary uppercase">TIER III // RESPECTED</span>
+</div>
+</div>
+<!-- Vital Metres Grid -->
+<div class="grid grid-cols-3 gap-2">
+<!-- Weight Metric -->
+<div class="bg-surface-container-low px-2.5 py-1.5 rounded-lg flex flex-col justify-between">
+<div class="flex justify-between items-center text-outline text-[9px] font-label-sm">
+<span>PAYLOAD</span>
+<span class="text-tertiary">STABLE</span>
+</div>
+<div class="flex items-baseline justify-between mt-1">
+<span class="font-headline-md text-headline-md tracking-tight text-on-surface">14.8</span>
+<span class="font-label-sm text-label-sm text-outline">/ 35 KG</span>
+</div>
+<div class="w-full bg-surface-container h-1 rounded-full overflow-hidden mt-1">
+<div class="bg-primary h-full rounded-full" style="width: 42%;"></div>
+</div>
+</div>
+<!-- Currency Metric -->
+<div class="bg-surface-container-low px-2.5 py-1.5 rounded-lg flex flex-col justify-between">
+<div class="flex justify-between items-center text-outline text-[9px] font-label-sm">
+<span>POCKET CASH</span>
+<span class="text-secondary font-label-sm">NAIRA</span>
+</div>
+<div class="flex items-baseline justify-between mt-1">
+<span class="font-headline-md text-headline-md tracking-tight text-secondary">₦18,500</span>
+</div>
+<span class="font-body-sm text-body-sm text-outline truncate text-[10px]">Crisp Central Roll</span>
+</div>
+<!-- Street Reputation Metric -->
+<div class="bg-surface-container-low px-2.5 py-1.5 rounded-lg flex flex-col justify-between">
+<div class="flex justify-between items-center text-outline text-[9px] font-label-sm">
+<span>REP // AREA BOYS</span>
+<span class="text-primary font-label-sm">STREET</span>
+</div>
+<div class="flex items-center gap-1 mt-1">
+<span class="material-symbols-outlined text-primary text-base">military_tech</span>
+<span class="font-headline-md text-headline-md tracking-tight text-on-surface">OSHODI</span>
+</div>
+<span class="font-body-sm text-body-sm text-tertiary truncate text-[10px]">Unchecked Pass</span>
+</div>
+</div>
+</header>
+<!-- Pockets Switcher Tabs (L1 / R1) -->
+<nav class="px-margin mt-3 flex items-center justify-between">
+<button aria-label="Previous Gear Set" class="flex items-center gap-1.5 px-2 py-1 rounded bg-surface-container text-outline hover:text-on-surface active:scale-95 transition-transform">
+<span class="font-label-sm text-label-sm bg-surface-container-highest px-1 rounded text-on-surface">L1</span>
+</button>
+<div class="flex items-center gap-1 bg-surface-container-lowest p-1 rounded-full">
+<button class="px-3 py-1 rounded-full bg-primary-container text-on-primary-container font-label-md text-label-md uppercase tracking-wider font-semibold shadow-sm">
+        STREET SLOTS
+      </button>
+<button class="px-3 py-1 rounded-full text-outline hover:text-on-surface font-label-md text-label-md uppercase tracking-wider">
+        ANKARA BAG
+      </button>
+<button class="px-3 py-1 rounded-full text-outline hover:text-on-surface font-label-md text-label-md uppercase tracking-wider">
+        OKADA VAULT
+      </button>
+</div>
+<button aria-label="Next Gear Set" class="flex items-center gap-1.5 px-2 py-1 rounded bg-surface-container text-outline hover:text-on-surface active:scale-95 transition-transform">
+<span class="font-label-sm text-label-sm bg-surface-container-highest px-1 rounded text-on-surface">R1</span>
+</button>
+</nav>
+<!-- Main Inspect Panel (Primary Active Object: Black Stallion Can) -->
+<section class="mx-margin mt-3 bg-surface-container-low rounded-xl p-3.5 flex flex-col relative overflow-hidden shadow-xl" id="inspect-panel">
+<!-- Atmospheric Ambient Glow behind Inspect -->
+<div class="absolute -right-8 -top-8 w-44 h-44 bg-primary-container/20 rounded-full blur-2xl pointer-events-none"></div>
+<div class="absolute -left-12 -bottom-12 w-44 h-44 bg-secondary/10 rounded-full blur-3xl pointer-events-none"></div>
+<div class="flex items-start justify-between z-10">
+<div>
+<div class="flex items-center gap-2">
+<span class="font-label-sm text-label-sm px-1.5 py-0.5 rounded bg-primary-container text-on-primary-container font-semibold">CONSUMABLE</span>
+<span class="font-label-sm text-label-sm text-secondary">READY TO CHUG</span>
+</div>
+<h2 class="font-headline-lg text-headline-lg tracking-tight text-on-surface font-bold mt-1">BLACK STALLION®</h2>
+<p class="font-label-md text-label-md text-tertiary">330ML // VOLT COLD BREW CAN</p>
+</div>
+<div class="text-right">
+<span class="font-label-sm text-label-sm text-outline block">STAMINA RESTORE</span>
+<span class="font-headline-md text-headline-md text-primary font-bold">+45 PTS</span>
+</div>
+</div>
+<!-- Center 3D Showcase Frame -->
+<div class="relative w-full h-44 my-2 rounded-lg bg-surface-container-lowest/90 flex items-center justify-center overflow-hidden">
+<!-- Water Droplets & Grid Scrim -->
+<div class="absolute inset-0 bg-radial-gradient from-transparent to-surface-container-lowest/80 pointer-events-none"></div>
+<!-- Rendered Prop Image -->
+<img class="h-full object-contain filter drop-shadow-[0_10px_15px_rgba(220,38,38,0.3)] transition-transform duration-300 hover:scale-105 active:rotate-1 cursor-grab" data-alt="Photorealistic commercial product render of Black Stallion energy drink aluminium slim can chilled with icy water droplets on a dark slate background, red upper half with black stallion silhouette and silver metallic lower body, high contrast cinematic AAA studio video game lighting with red and gold ambient reflections" id="primary-inspect-img" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCotyGuyMFpKV777JKAxDsEF_W9MlkDv5ONFwXYJbOovl7rDlrW3iwanhJIThnn4fdnbw_rZTFYxK8kkCAYncwz6reXCm8b3_JEP1jG5ufGXMRZ1iOVI0kMgoGYh3gq5SfFTHAarAp2ovDKzhISrjUZd5LuUPT8wiJVpnUwiBI2b6y70YsFyjSN8xwDaCaiqvF7QOZU5bmcLM8HqJqvxN1UAOA-xsx--2OxiEk6WfY"/>
+<!-- Interactive Micro-Badge Reticles -->
+<div class="absolute top-2 left-2 flex items-center gap-1.5 bg-surface-container/70 backdrop-blur-sm px-2 py-0.5 rounded text-[10px] font-label-sm text-tertiary">
+<span class="material-symbols-outlined text-[13px] text-primary">ac_unit</span>
+<span>CHILLED 4°C</span>
+</div>
+<div class="absolute bottom-2 right-2 flex items-center gap-1.5 bg-surface-container/70 backdrop-blur-sm px-2 py-0.5 rounded text-[10px] font-label-sm text-secondary">
+<span class="material-symbols-outlined text-[13px]">bolt</span>
+<span>TAURINE + GINSENG</span>
+</div>
+</div>
+<!-- Item Narrative Dossier -->
+<p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-2 leading-tight">
+      The new undisputed king of mainland hustle. Carbonated energy tonic laced with raw caffeine and herbal stimulants. Imparts immediate sprint adrenaline during intense traffic pursuits.
+    </p>
+<!-- Quick Action Bar for Inspected Item -->
+<div class="grid grid-cols-3 gap-2 mt-3 z-10">
+<button class="flex items-center justify-center gap-1.5 bg-primary-container text-on-primary-container py-2 rounded font-label-md text-label-md uppercase tracking-wide hover:opacity-90 active:scale-95 transition-all shadow-md">
+<span class="font-label-sm text-label-sm bg-black/40 px-1 rounded font-bold">R2</span>
+<span>CHUG NOW</span>
+</button>
+<button class="flex items-center justify-center gap-1.5 bg-surface-container-high text-on-surface py-2 rounded font-label-md text-label-md uppercase tracking-wide hover:bg-surface-bright active:scale-95 transition-all">
+<span class="font-label-sm text-label-sm bg-surface-container-lowest px-1 rounded text-outline font-bold">▲</span>
+<span>INSPECT</span>
+</button>
+<button class="flex items-center justify-center gap-1.5 bg-surface-container text-outline hover:text-error hover:bg-surface-container-highest py-2 rounded font-label-md text-label-md uppercase tracking-wide active:scale-95 transition-all">
+<span class="font-label-sm text-label-sm bg-surface-container-lowest px-1 rounded font-bold">■</span>
+<span>DISCARD</span>
+</button>
+</div>
+</section>
+<!-- Modular Tactical Inventory 6-Slot Grid -->
+<section class="px-margin mt-4">
+<div class="flex items-center justify-between mb-2">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-outline text-sm">grid_view</span>
+<h3 class="font-label-md text-label-md text-outline uppercase tracking-wider">CARRIED STREET HARDWARE (6 SLOTS)</h3>
+</div>
+<span class="font-label-sm text-label-sm text-tertiary">TAP ITEM TO MOUNT</span>
+</div>
+<div class="grid grid-cols-3 gap-2.5" id="inventory-grid">
+<!-- Slot 1: Active Black Stallion Drink -->
+<article class="relative bg-surface-container p-2 rounded-lg flex flex-col justify-between overflow-hidden cursor-pointer ring-1 ring-primary shadow-lg group transition-all" data-slot="1">
+<div class="flex items-center justify-between z-10">
+<span class="font-label-sm text-label-sm text-primary font-bold">01 // TOP</span>
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-ping"></span>
+</div>
+<div class="w-full h-16 my-1 flex items-center justify-center">
+<img class="h-full object-contain filter group-hover:scale-110 transition-transform" data-alt="Black Stallion energy drink branded aluminium beverage can isolated 3d game asset icon" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBBjRCG-dni0OCWrFRXj39MA6tQ5lxeYHwHVeQV64yqhWzN5GC5oATGmAo74jCI_KIeLSJUyxuSoGEE3J6mKglrj2xh8t-4G_BkMcqCUP8EpQhFj67xafudmUR21qeG4QqZYDTGJ24XjXYehuJBc1pVNVaB8Hbr80ZSFZ6ZIlwqsxXz0VX2F6Pp_8RuYz7LcAbg8m1rJsxuT7lg3sGzJZRJYHU0B4sqjA3VboBtttE"/>
+</div>
+<div class="z-10">
+<h4 class="font-label-md text-label-md font-semibold text-on-surface truncate">Black Stallion</h4>
+<span class="font-label-sm text-label-sm text-primary block truncate">+45 STAMINA</span>
+</div>
+<div class="absolute inset-0 bg-primary-container/10 pointer-events-none"></div>
+</article>
+<!-- Slot 2: Burner Torch Phone -->
+<article class="relative bg-surface-container-low p-2 rounded-lg flex flex-col justify-between overflow-hidden cursor-pointer hover:bg-surface-container active:scale-95 transition-all group" data-slot="2">
+<div class="flex items-center justify-between z-10">
+<span class="font-label-sm text-label-sm text-outline">02</span>
+<span class="font-label-sm text-label-sm text-secondary font-mono">5KM</span>
+</div>
+<div class="w-full h-16 my-1 flex items-center justify-center">
+<img class="h-full object-contain filter group-hover:scale-110 transition-transform opacity-90" data-alt="Rugged classic blue dual SIM keypad burner torch phone with glowing white keypad and tiny monochromatic screen game asset photorealistic render" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBvJ6eQ-rYxyITc1qIvah2nClwoEi7jTgi84dgXo11OiOSSjO0dml-RDOIDUsKFnt6vRZ60gwABB6D9prnqFtASJedGFTPvrGFriOTZutKFlIrTmfO5spr0oVaX2NUWukrEwqV56ox91y9HVNza9MKuCmAoJX1WNzrMd8YOCPnD483TfNIaxIE8IsgH-UWRK27EuQb1g-HOhuw_uq0ESNMNiwcZyvDGBaMAmuEXF90"/>
+</div>
+<div class="z-10">
+<h4 class="font-label-md text-label-md font-semibold text-on-surface truncate">Torch Phone</h4>
+<span class="font-label-sm text-label-sm text-outline block truncate">Burner // Dual SIM</span>
+</div>
+</article>
+<!-- Slot 3: Okada Ignition Key & Charm -->
+<article class="relative bg-surface-container-low p-2 rounded-lg flex flex-col justify-between overflow-hidden cursor-pointer hover:bg-surface-container active:scale-95 transition-all group" data-slot="3">
+<div class="flex items-center justify-between z-10">
+<span class="font-label-sm text-label-sm text-outline">03</span>
+<span class="material-symbols-outlined text-[12px] text-tertiary">vpn_key</span>
+</div>
+<div class="w-full h-16 my-1 flex items-center justify-center">
+<img class="h-full object-contain filter group-hover:scale-110 transition-transform opacity-90" data-alt="Hardened steel motorcycle motorcycle ignition key on heavy steel link chain with red rubber tag weathered scratches game asset" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBLLvlPN-Y6Uxnf2jKDCLGsfOnNagdfo6tn4phwL7ITBhvp8qu0t0OEvTFj2FWU8aLqw2xAffy3WxsvPVa0QvEvGzS7nW_QlfkOdn7geOmbjos2YCjpdLE0GiN-NpiA6KRyAhtD4i9x9iWq5E6MdMH7RS-4bOtEHb8J0tugsAo78t6SWIosa1pcHqUdSaRi_iNFWnkAgaUpQ6SQyEtYucYzDm6jC_r4pcm-9gtMGOI"/>
+</div>
+<div class="z-10">
+<h4 class="font-label-md text-label-md font-semibold text-on-surface truncate">Okada Key</h4>
+<span class="font-label-sm text-label-sm text-outline block truncate">Boxer 100cc Link</span>
+</div>
+</article>
+<!-- Slot 4: Folded Route Manifest -->
+<article class="relative bg-surface-container-low p-2 rounded-lg flex flex-col justify-between overflow-hidden cursor-pointer hover:bg-surface-container active:scale-95 transition-all group" data-slot="4">
+<div class="flex items-center justify-between z-10">
+<span class="font-label-sm text-label-sm text-outline">04</span>
+<span class="font-label-sm text-label-sm text-outline">CMS</span>
+</div>
+<div class="w-full h-16 my-1 flex items-center justify-center">
+<img class="h-full object-contain filter group-hover:scale-110 transition-transform opacity-90" data-alt="Creased yellow paper route manifest and bus union laminated ticket with official black rubber stamp marks diegetic item game render" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBaBDCU6Csdy4HlBhGuobEs5oQTgueWgLDG-D5X6euERgIZwVkAq5aUfwCjJPvIDukh9VKtG-2hU5-qE3muNEF0hjlZ7kHoxD3oCj799Rnib7s3DVgQ2uCT-QlbOfQX9jcki9idjCwBlx43jn8NRzxwdX2I0eogXjYoKzAzRWRRiS1xW5MarRGQXUjALqtML91ZnCBEsIF382mNaqGMDg4nUFUE85XkwMmhowVktzI"/>
+</div>
+<div class="z-10">
+<h4 class="font-label-md text-label-md font-semibold text-on-surface truncate">Danfo Pass</h4>
+<span class="font-label-sm text-label-sm text-outline block truncate">Oshodi - Marina</span>
+</div>
+</article>
+<!-- Slot 5: Fresh Roasted Suya Wrap -->
+<article class="relative bg-surface-container-low p-2 rounded-lg flex flex-col justify-between overflow-hidden cursor-pointer hover:bg-surface-container active:scale-95 transition-all group" data-slot="5">
+<div class="flex items-center justify-between z-10">
+<span class="font-label-sm text-label-sm text-outline">05</span>
+<span class="font-label-sm text-label-sm text-secondary font-semibold">+30 HP</span>
+</div>
+<div class="w-full h-16 my-1 flex items-center justify-center">
+<img class="h-full object-contain filter group-hover:scale-110 transition-transform opacity-90" data-alt="Hot spicy beef suya meat skewers wrapped in greasy printed newspaper with sliced red onions and yaji pepper powder game consumable icon" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDkxVe5aHHDAk_4kRHdrqHFHJLJTjeYQ7qbA8aHy59vWe0nn7CxISNtO0GZtuTKTAziQUSSKiHkT52LwFtO7c-iINYD6IEYZRbKcpxXmpbWbJEwjTwjGiZpVMmEgajxg3AkVuDlAoDPalVikXvplRHcDuv9DIxcgjCw1H3TkfQULuu8R4q-ki-0uoIml9gcGa2ziioFFsk3SgywR0o0E3-c5nYgmn29s-oNO7FhcSg"/>
+</div>
+<div class="z-10">
+<h4 class="font-label-md text-label-md font-semibold text-on-surface truncate">Roasted Suya</h4>
+<span class="font-label-sm text-label-sm text-secondary block truncate">Hot Newsprint Wrap</span>
+</div>
+</article>
+<!-- Slot 6: Lockpick Set -->
+<article class="relative bg-surface-container-low p-2 rounded-lg flex flex-col justify-between overflow-hidden cursor-pointer hover:bg-surface-container active:scale-95 transition-all group" data-slot="6">
+<div class="flex items-center justify-between z-10">
+<span class="font-label-sm text-label-sm text-outline">06</span>
+<span class="material-symbols-outlined text-[12px] text-tertiary">lock_open</span>
+</div>
+<div class="w-full h-16 my-1 flex items-center justify-center">
+<img class="h-full object-contain filter group-hover:scale-110 transition-transform opacity-90" data-alt="Compact black leather folder with custom spring steel tension wrenches and lock rake tools precision game tool asset" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDjik1Cd09I0ABMIL3gMnTXdxkmusfywNx1tz82FGDc4P8vz228YrrVBysa0rc8ZGc8boDXEyu6kWI7cVRISamiUyQD8L2szqHDOQPAJdaZQKtB5ghXH1aJTgGjNPasNUlNcjGQCITe8F_JbH8sOOzstduKj0FTLxvgx0anyhImiHVF549P4o2ntERx-E3nPj-Aq5xhFlM5YehjUz9wC8nVp5XZ2CieVfVVwYo_9f8"/>
+</div>
+<div class="z-10">
+<h4 class="font-label-md text-label-md font-semibold text-on-surface truncate">Steel Picks</h4>
+<span class="font-label-sm text-label-sm text-outline block truncate">Heavy Tension Wrench</span>
+</div>
+</article>
+</div>
+</section>
+<!-- Physical Status & Radio Signal Audio Bar (Diegetic World Resonance) -->
+<section class="mx-margin mt-4 p-3 bg-surface-container-lowest rounded-lg flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="w-8 h-8 rounded-full bg-surface-container-high flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-base animate-pulse">radio</span>
+</div>
+<div>
+<div class="flex items-center gap-1.5">
+<span class="font-label-sm text-label-sm text-on-surface font-semibold">99.9 BEAT FM</span>
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+<span class="font-label-sm text-label-sm text-secondary">LIVE BROADCAST</span>
+</div>
+<span class="font-body-sm text-body-sm text-tertiary block text-[11px] truncate">Burna Boy // Last Last (Street Dub Mix)</span>
+</div>
+</div>
+<!-- Live Segmented Audio / Signal Bars -->
+<div class="flex items-end gap-1 h-6">
+<span class="w-1 bg-primary h-2 rounded-full"></span>
+<span class="w-1 bg-primary h-4 rounded-full"></span>
+<span class="w-1 bg-secondary h-6 rounded-full"></span>
+<span class="w-1 bg-secondary h-3 rounded-full"></span>
+<span class="w-1 bg-primary h-5 rounded-full"></span>
+</div>
+</section>
+<!-- Gamepad HUD Prompt Footer Bar -->
+<footer class="mx-margin mt-3 pt-2 flex items-center justify-between text-outline text-[10px] font-label-sm">
+<div class="flex items-center gap-3">
+<span class="flex items-center gap-1"><kbd class="bg-surface-container px-1 py-0.5 rounded text-on-surface">D-PAD</kbd> NAVIGATE</span>
+<span class="flex items-center gap-1"><kbd class="bg-surface-container px-1 py-0.5 rounded text-on-surface">✕</kbd> SELECT</span>
+</div>
+<div class="flex items-center gap-3">
+<span class="flex items-center gap-1"><kbd class="bg-surface-container px-1 py-0.5 rounded text-on-surface">R3</kbd> 360° INSPECT</span>
+<span class="flex items-center gap-1"><kbd class="bg-surface-container px-1 py-0.5 rounded text-on-surface">OPTIONS</kbd> MAP</span>
+</div>
+</footer>
+</div>
+<script>
+  // Tactical micro-interaction for slot mounting
+  document.querySelectorAll('#inventory-grid > article').forEach(slot => {
+    slot.addEventListener('click', () => {
+      document.querySelectorAll('#inventory-grid > article').forEach(s => {
+        s.classList.remove('ring-1', 'ring-primary', 'shadow-lg');
+        s.classList.add('bg-surface-container-low');
+      });
+      slot.classList.remove('bg-surface-container-low');
+      slot.classList.add('ring-1', 'ring-primary', 'shadow-lg', 'bg-surface-container');
+    });
+  });
+</script></main></body></html>

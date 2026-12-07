@@ -1,0 +1,47 @@
+name: Pull request validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/ts/**'
+      - 'src/lib/**'
+      - 'src/css/**'
+      - 'public/**'
+      - 'scripts/build-character-manifest.js'
+      - 'scripts/prepare-deploy.js'
+      - 'map_packs/**'
+      - '.devcontainer/**'
+      - '.github/workflows/**'
+      - '*.html'
+      - '*.js'
+      - '*.json'
+      - 'webpack*.js'
+      - 'tsconfig.json'
+      - '.gitattributes'
+      - '.gitignore'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build
+      - run: git diff --check

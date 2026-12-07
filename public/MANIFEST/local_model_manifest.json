@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "assets": [
+    {
+      "id": "aaa_custom_models_props_lagos_water_jerrycan",
+      "category": "props",
+      "region": "GLOBAL",
+      "url": "/public/models/props/lagos_water_jerrycan.glb",
+      "size_bytes": 20592,
+      "tags": [
+        "lagos",
+        "water",
+        "jerrycan",
+        "props"
+      ],
+      "preload": true
+    }
+  ]
+}

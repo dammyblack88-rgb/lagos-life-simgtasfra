@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Lagos Asset Workshop</title>
+	<style>
+		:root { color-scheme: dark; font-family: Arial, sans-serif; background: #101719; color: #f3efe6; }
+		* { box-sizing: border-box; }
+		html, body { width: 100%; min-height: 100%; margin: 0; }
+		body { background: radial-gradient(ellipse at 70% 8%, rgba(166, 112, 48, .18), transparent 38%), #101719; }
+		header { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 18px 24px; border-bottom: 1px solid rgba(226, 195, 107, .22); }
+		header a { color: #e8c86d; text-decoration: none; }
+		header strong { display: block; color: #e8c86d; font-size: 11px; letter-spacing: 2px; }
+		h1 { margin: 3px 0 0; font-size: clamp(22px, 3vw, 32px); }
+		header p { margin: 6px 0 0; color: #b6c0bb; font-size: 13px; }
+		main { display: grid; grid-template-columns: minmax(270px, 350px) minmax(0, 1fr); gap: 16px; max-width: 1500px; margin: 0 auto; padding: 16px; }
+		.panel { border: 1px solid rgba(226, 195, 107, .22); border-radius: 12px; background: rgba(15, 23, 25, .92); }
+		.controls { padding: 18px; }
+		.controls h2 { margin: 0 0 14px; font-size: 17px; }
+		label { display: block; margin: 14px 0 6px; color: #d7d0c4; font-size: 12px; font-weight: bold; }
+		select, input, button { width: 100%; padding: 10px 11px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 7px; background: #202a2d; color: #f3efe6; font: inherit; }
+		input[type="range"] { padding: 6px 0; accent-color: #e8c86d; }
+		button { margin-top: 10px; cursor: pointer; font-weight: bold; }
+		button:hover { border-color: #e8c86d; }
+		button.primary { color: #181714; background: #e8c86d; border-color: #e8c86d; }
+		button:disabled { opacity: .55; cursor: wait; }
+		.prompt-box { width: 100%; min-height: 145px; padding: 10px 11px; border: 1px solid rgba(255,255,255,.16); border-radius: 7px; background: #202a2d; color: #f3efe6; font: 12px/1.5 Consolas, monospace; resize: vertical; }
+		.avoid-box { width: 100%; min-height: 58px; padding: 10px 11px; border: 1px solid rgba(255,255,255,.16); border-radius: 7px; background: #202a2d; color: #f3efe6; font: 12px/1.5 Consolas, monospace; resize: vertical; }
+		.row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; }
+		#variant-value { min-width: 24px; color: #e8c86d; text-align: right; }
+		.file-button { display: block; margin-top: 10px; padding: 10px; border: 1px solid rgba(255,255,255,.16); border-radius: 7px; color: #f3efe6; text-align: center; cursor: pointer; }
+		.file-button input { display: none; }
+		.note { margin: 13px 0 0; color: #aeb8b3; font-size: 12px; line-height: 1.5; }
+		.note a { color: #e8c86d; }
+		.destination { margin-top: 14px; padding: 10px; border-left: 3px solid #e8c86d; background: rgba(226,195,107,.08); color: #d9d3c8; font: 12px/1.5 Consolas, monospace; overflow-wrap: anywhere; }
+		.viewer { position: relative; min-height: 620px; overflow: hidden; }
+		#preview { display: block; width: 100%; height: 100%; min-height: 620px; touch-action: none; }
+		.viewer-hint { position: absolute; right: 12px; bottom: 12px; left: 12px; padding: 9px 12px; border-radius: 7px; background: rgba(7, 12, 14, .74); color: #d5d0c8; font-size: 12px; pointer-events: none; }
+		#status { min-height: 18px; margin-top: 12px; color: #e8c86d; font-size: 12px; line-height: 1.45; }
+		@media (max-width: 760px) {
+			header { align-items: flex-start; padding: 14px; }
+			main { grid-template-columns: 1fr; padding: 10px; }
+			.viewer, #preview { min-height: 48vh; }
+		}
+	</style>
+</head>
+<body>
+	<header>
+		<div>
+			<strong>◇ LAGOS OPEN WORLD · AI ASSET PIPELINE</strong>
+			<h1>AI Asset Workshop</h1>
+			<p>Prepare Lagos-specific prompts, generate the model in an AI site, then validate its GLB here.</p>
+		</div>
+		<a href="lagos.html">Back to game ↗</a>
+	</header>
+	<main>
+		<section class="panel controls" aria-label="Asset controls">
+			<h2>1 · Choose an asset brief</h2>
+			<label for="asset-type">Asset category</label>
+			<select id="asset-type">
+				<option value="player">Player · Lagos streetwear</option>
+				<option value="pedestrian">Pedestrian · outfit variation</option>
+				<option value="hawker">Street hawker</option>
+				<option value="conductor">Danfo conductor</option>
+				<option value="danfo">Danfo minibus · seats and markers</option>
+				<option value="street-stall">Roadside market stall</option>
+				<option value="market-kiosk">Small Lagos kiosk</option>
+				<option value="bus-stop">Maryland / Oshodi bus-stop sign</option>
+				<option value="water-jerrycan">Water jerrycan</option>
+			</select>
+
+			<label for="asset-prompt">AI generation prompt</label>
+			<textarea id="asset-prompt" class="prompt-box"></textarea>
+			<label for="asset-avoid">Avoid</label>
+			<textarea id="asset-avoid" class="avoid-box">cartoon style, low detail, floating parts, extra wheels or limbs, text, logos, watermark, background scene</textarea>
+			<button id="copy-prompt" class="primary" type="button">Copy prompt for AI generator</button>
+			<a id="open-generator" class="file-button" href="https://app.ludo.ai/3d-generator" target="_blank" rel="noopener">Open Ludo 3D Generator ↗</a>
+			<a id="open-colab" class="file-button" href="https://colab.research.google.com/github/haoiyang/3DModel/blob/main/Hunyuan3D_Colab.ipynb" target="_blank" rel="noopener">Open Hunyuan3D image-to-3D in Colab ↗</a>
+			<p class="note">AI generation runs on the external site, not on this laptop. Its free quota, export access, and usage rights can change; confirm a downloadable GLB is allowed before generating.</p>
+			<p class="note">Colab option: this notebook generates a 3D model from an image, not directly from text. Use the prompt above to make a clear single-view concept image, then open the notebook, select a GPU runtime if available, upload that image, run its generation steps, and download <code>textured.glb</code>. Import that GLB below. GPU access and quotas can change, and the notebook installs and runs third-party code—review it before running.</p>
+
+			<h2>2 · Preview and prepare</h2>
+			<p class="note">Local blockouts are placeholders only. Import the AI-generated GLB below for a real asset preview.</p>
+			<div id="variant-control">
+				<label for="variant">Appearance variation</label>
+				<div class="row">
+					<input id="variant" type="range" min="0" max="5" step="1" value="0">
+					<span id="variant-value">0</span>
+				</div>
+			</div>
+
+			<label for="animation">Preview animation (if included)</label>
+			<select id="animation">
+				<option value="idle">Idle</option>
+				<option value="walk">Walk</option>
+				<option value="run">Run</option>
+				<option value="sprint">Sprint</option>
+			</select>
+
+			<label for="asset-name">Download filename</label>
+			<input id="asset-name" type="text" value="lagos-player" maxlength="48">
+
+			<button id="export" type="button">Export current model as GLB</button>
+			<label class="file-button" for="import-glb">Import AI-generated .glb</label>
+			<input id="import-glb" type="file" accept=".glb,model/gltf-binary">
+			<button id="preview-blockout" type="button">Preview local blockout</button>
+			<button id="reset-view" type="button">Reset preview camera</button>
+			<div id="status" role="status" aria-live="polite">Creating the starter player…</div>
+			<div id="destination" class="destination">After download, copy the GLB to: build/assets/characters/</div>
+
+			<p class="note">For characters, <a href="https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html" target="_blank" rel="noopener">Mixamo</a> can auto-rig a clean humanoid and provide animations. For material textures, <a href="https://polyhaven.com/license" target="_blank" rel="noopener">Poly Haven is CC0</a>. Blender can clean up and convert GLB/FBX files.</p>
+			<p class="note">This local page does not send prompts or assets anywhere. It prepares/copies prompts, previews models, and imports/exports GLB. The external AI site performs generation.</p>
+		</section>
+
+		<section class="panel viewer" aria-label="3D asset preview">
+			<canvas id="preview"></canvas>
+			<div class="viewer-hint">Drag to rotate · scroll to zoom · animated assets can be previewed before export</div>
+		</section>
+	</main>
+	<script src="build/lagos-asset-workshop.js"></script>
+</body>
+</html>

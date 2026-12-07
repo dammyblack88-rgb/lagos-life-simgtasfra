@@ -1,0 +1,193 @@
+{
+  "countries": [
+    {
+      "id": "NG",
+      "name": "Nigeria",
+      "flag": "🇳🇬",
+      "currency": "NGN",
+      "currency_symbol": "₦",
+      "regions": [
+        { "id": "ng_abia", "name": "Abia", "map_pack": "ng_abia", "available": false },
+        { "id": "ng_adamawa", "name": "Adamawa", "map_pack": "ng_adamawa", "available": false },
+        { "id": "ng_akwa_ibom", "name": "Akwa Ibom", "map_pack": "ng_akwa_ibom", "available": false },
+        { "id": "ng_anambra", "name": "Anambra", "map_pack": "ng_anambra", "available": false },
+        { "id": "ng_bauchi", "name": "Bauchi", "map_pack": "ng_bauchi", "available": false },
+        { "id": "ng_bayelsa", "name": "Bayelsa", "map_pack": "ng_bayelsa", "available": false },
+        { "id": "ng_benue", "name": "Benue", "map_pack": "ng_benue", "available": false },
+        { "id": "ng_borno", "name": "Borno", "map_pack": "ng_borno", "available": false },
+        { "id": "ng_cross_river", "name": "Cross River", "map_pack": "ng_cross_river", "available": false },
+        { "id": "ng_delta", "name": "Delta", "map_pack": "ng_delta", "available": false },
+        { "id": "ng_ebonyi", "name": "Ebonyi", "map_pack": "ng_ebonyi", "available": false },
+        { "id": "ng_edo", "name": "Edo", "map_pack": "ng_edo", "available": false },
+        { "id": "ng_ekiti", "name": "Ekiti", "map_pack": "ng_ekiti", "available": false },
+        { "id": "ng_enugu", "name": "Enugu", "map_pack": "ng_enugu", "available": false },
+        { "id": "ng_gombe", "name": "Gombe", "map_pack": "ng_gombe", "available": false },
+        { "id": "ng_imo", "name": "Imo", "map_pack": "ng_imo", "available": false },
+        { "id": "ng_jigawa", "name": "Jigawa", "map_pack": "ng_jigawa", "available": false },
+        { "id": "ng_kaduna", "name": "Kaduna", "map_pack": "ng_kaduna", "available": false },
+        { "id": "ng_kano", "name": "Kano", "map_pack": "ng_kano", "available": false },
+        { "id": "ng_katsina", "name": "Katsina", "map_pack": "ng_katsina", "available": false },
+        { "id": "ng_kebbi", "name": "Kebbi", "map_pack": "ng_kebbi", "available": false },
+        { "id": "ng_kogi", "name": "Kogi", "map_pack": "ng_kogi", "available": false },
+        { "id": "ng_kwara", "name": "Kwara", "map_pack": "ng_kwara", "available": false },
+        { "id": "ng_lagos", "name": "Lagos", "map_pack": "ng_lagos", "available": true },
+        { "id": "ng_nasarawa", "name": "Nasarawa", "map_pack": "ng_nasarawa", "available": false },
+        { "id": "ng_niger", "name": "Niger", "map_pack": "ng_niger", "available": false },
+        { "id": "ng_ogun", "name": "Ogun", "map_pack": "ng_ogun", "available": false },
+        { "id": "ng_ondo", "name": "Ondo", "map_pack": "ng_ondo", "available": false },
+        { "id": "ng_osun", "name": "Osun", "map_pack": "ng_osun", "available": false },
+        { "id": "ng_oyo", "name": "Oyo", "map_pack": "ng_oyo", "available": false },
+        { "id": "ng_plateau", "name": "Plateau", "map_pack": "ng_plateau", "available": false },
+        { "id": "ng_rivers", "name": "Rivers", "map_pack": "ng_rivers", "available": false },
+        { "id": "ng_sokoto", "name": "Sokoto", "map_pack": "ng_sokoto", "available": false },
+        { "id": "ng_taraba", "name": "Taraba", "map_pack": "ng_taraba", "available": false },
+        { "id": "ng_yobe", "name": "Yobe", "map_pack": "ng_yobe", "available": false },
+        { "id": "ng_zamfara", "name": "Zamfara", "map_pack": "ng_zamfara", "available": false },
+        { "id": "ng_fct", "name": "Federal Capital Territory", "map_pack": "ng_fct", "available": false }
+      ]
+    },
+    {
+      "id": "US",
+      "name": "United States",
+      "flag": "🇺🇸",
+      "currency": "USD",
+      "currency_symbol": "$",
+      "regions": [{ "id": "us_miami", "name": "Miami, Florida", "map_pack": "us_miami", "available": false }]
+    },
+    {
+      "id": "GB",
+      "name": "United Kingdom",
+      "flag": "🇬🇧",
+      "currency": "GBP",
+      "currency_symbol": "£",
+      "regions": [{ "id": "gb_london", "name": "London", "map_pack": "gb_london", "available": false }]
+    },
+    {
+      "id": "GH",
+      "name": "Ghana",
+      "flag": "🇬🇭",
+      "currency": "GHS",
+      "currency_symbol": "₵",
+      "regions": [{ "id": "gh_accra", "name": "Accra", "map_pack": "gh_accra", "available": false }]
+    },
+    {
+      "id": "ZA",
+      "name": "South Africa",
+      "flag": "🇿🇦",
+      "currency": "ZAR",
+      "currency_symbol": "R",
+      "regions": [{ "id": "za_johannesburg", "name": "Johannesburg", "map_pack": "za_johannesburg", "available": false }]
+    },
+    {
+      "id": "CA",
+      "name": "Canada",
+      "flag": "🇨🇦",
+      "currency": "CAD",
+      "currency_symbol": "C$",
+      "regions": [{ "id": "ca_toronto", "name": "Toronto", "map_pack": "ca_toronto", "available": false }]
+    },
+    {
+      "id": "JM",
+      "name": "Jamaica",
+      "flag": "🇯🇲",
+      "currency": "JMD",
+      "currency_symbol": "J$",
+      "regions": [{ "id": "jm_kingston", "name": "Kingston", "map_pack": "jm_kingston", "available": false }]
+    },
+    {
+      "id": "BR",
+      "name": "Brazil",
+      "flag": "🇧🇷",
+      "currency": "BRL",
+      "currency_symbol": "R$",
+      "regions": [{ "id": "br_rio", "name": "Rio de Janeiro", "map_pack": "br_rio", "available": false }]
+    }
+  ],
+  "life_paths": [
+    {
+      "id": "street_hustler",
+      "name": "Grass-to-Grace · Zero-Naira Hustler",
+      "description": "₦0 cash · an empty room · street work comes first.",
+      "starting_balance_ngn": 0,
+      "starting_job": "",
+      "construction_permit": false,
+      "starting_hunger": 34,
+      "starting_energy": 68,
+      "starting_fun": 40,
+      "home_label": "Dare's Mainland Room",
+      "home_furniture": [],
+      "periodic_allowance_ngn": 0,
+      "housing_bill_ngn": 0,
+      "property_tax_ngn": 0,
+      "social_prestige": 0,
+      "owns_fast_car": false
+    },
+    {
+      "id": "working_class",
+      "name": "Working-Class Start",
+      "description": "₦15,000 cash · a mattress · rent is due every month.",
+      "starting_balance_ngn": 15000,
+      "starting_job": "construction_helper",
+      "construction_permit": false,
+      "starting_hunger": 72,
+      "starting_energy": 74,
+      "starting_fun": 48,
+      "home_label": "Rented Mainland Room",
+      "home_furniture": ["bed"],
+      "periodic_allowance_ngn": 0,
+      "housing_bill_ngn": 6000,
+      "property_tax_ngn": 0,
+      "social_prestige": 2,
+      "owns_fast_car": false
+    },
+    {
+      "id": "rich_parents",
+      "name": "Rich Parents · Dynasty Heir",
+      "description": "₦10,000,000 · a furnished waterfront apartment · family allowance.",
+      "starting_balance_ngn": 10000000,
+      "starting_job": "",
+      "construction_permit": false,
+      "starting_hunger": 86,
+      "starting_energy": 84,
+      "starting_fun": 72,
+      "home_label": "Third Mainland Waterfront Apartment",
+      "home_furniture": ["bed", "sofa", "cooker", "fridge", "fan", "generator", "desk", "laptop"],
+      "periodic_allowance_ngn": 100000,
+      "housing_bill_ngn": 0,
+      "property_tax_ngn": 0,
+      "social_prestige": 35,
+      "owns_fast_car": true
+    },
+    {
+      "id": "ancestral_inheritance",
+      "name": "Ancestral · Grandfather's Inheritance",
+      "description": "₦25,000,000 · an owned family compound · estate taxes and upkeep.",
+      "starting_balance_ngn": 25000000,
+      "starting_job": "",
+      "construction_permit": true,
+      "starting_hunger": 88,
+      "starting_energy": 88,
+      "starting_fun": 76,
+      "home_label": "Family Compound & Duplex",
+      "home_furniture": ["bed", "sofa", "cooker", "fridge", "fan", "desk", "desktop", "tv"],
+      "periodic_allowance_ngn": 0,
+      "housing_bill_ngn": 0,
+      "property_tax_ngn": 15000,
+      "social_prestige": 80,
+      "owns_fast_car": false
+    }
+  ],
+  "jobs": [
+    { "id": "construction_helper", "title": "Construction Yard Helper", "company": "Mainland Build Co.", "shift_pay_ngn": 5000, "duration_seconds": 60 },
+    { "id": "site_contractor", "title": "Site Contractor", "company": "Mainland Build Co.", "shift_pay_ngn": 12000, "duration_seconds": 60 },
+    { "id": "danfo_route", "title": "Danfo Route Assistant", "company": "Oshodi Transit Union", "shift_pay_ngn": 3500, "duration_seconds": 60 },
+    { "id": "surulere_retail", "title": "Retail Associate", "company": "Surulere Market Stores", "shift_pay_ngn": 4500, "duration_seconds": 60 },
+    { "id": "vi_corporate", "title": "Corporate Office Clerk", "company": "Eko Towers", "shift_pay_ngn": 8000, "duration_seconds": 60 }
+  ],
+  "flights": [
+    { "id": "ng_abuja", "destination": "Abuja", "country_id": "NG", "region_id": "ng_fct", "fare_ngn": 25000, "map_pack": "ng_fct", "available": false },
+    { "id": "us_miami", "destination": "Miami", "country_id": "US", "region_id": "us_miami", "fare_ngn": 280000, "map_pack": "us_miami", "available": false },
+    { "id": "gb_london", "destination": "London", "country_id": "GB", "region_id": "gb_london", "fare_ngn": 420000, "map_pack": "gb_london", "available": false }
+  ],
+  "exchange_rates_ngn": { "usd": 1500, "gbp": 1900 }
+}

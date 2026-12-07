@@ -1,0 +1,18 @@
+{
+  "name": "ONE WORLD Lagos (Node 22)",
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:1-22-bookworm",
+  "hostRequirements": {
+    "cpus": 2
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/git-lfs:1": {}
+  },
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": {
+      "label": "ONE WORLD game preview",
+      "onAutoForward": "openPreview"
+    }
+  },
+  "postCreateCommand": "git lfs install && git lfs pull && npm ci"
+}

@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_blank" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{width:100vw;min-height:100vh;margin:0;padding:0;background-color:#121318;color:#e3e1e9;-webkit-tap-highlight-color:transparent;}body{overscroll-behavior:none;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{"colors":{"tertiary-fixed":"#d4e4fa","on-tertiary":"#233143","tertiary-fixed-dim":"#b9c8de","on-error":"#690005","secondary-container":"#ee9800","on-primary-fixed-variant":"#93000b","inverse-primary":"#bf0715","tertiary-container":"#647387","on-tertiary-fixed-variant":"#39485a","outline":"#ac8884","on-tertiary-container":"#f6f8ff","tertiary":"#b9c8de","primary-container":"#dc2626","on-secondary-fixed":"#2a1700","on-background":"#e3e1e9","error":"#ffb4ab","surface-tint":"#ffb4ab","on-secondary":"#472a00","surface-container":"#1e1f25","on-secondary-container":"#5b3800","surface-dim":"#121318","primary-fixed":"#ffdad6","primary-fixed-dim":"#ffb4ab","surface-container-highest":"#34343a","surface":"#121318","surface-bright":"#38393f","inverse-surface":"#e3e1e9","primary":"#ffb4ab","inverse-on-surface":"#2f3036","on-primary-container":"#fff6f5","surface-container-high":"#292a2f","on-error-container":"#ffdad6","surface-container-low":"#1a1b21","on-secondary-fixed-variant":"#653e00","on-surface":"#e3e1e9","secondary":"#ffb95f","outline-variant":"#5c403c","on-surface-variant":"#e6bdb8","secondary-fixed-dim":"#ffb95f","surface-container-lowest":"#0d0e13","surface-variant":"#34343a","on-primary-fixed":"#410002","on-tertiary-fixed":"#0d1c2d","secondary-fixed":"#ffddb8","on-primary":"#690005","background":"#121318","error-container":"#93000a"},"borderRadius":{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},"spacing":{"margin":"1.25rem","space-md":"0.75rem","gutter":"1rem","space-sm":"0.5rem","space-lg":"1.25rem","space-xl":"2rem","space-xs":"0.25rem"},"fontFamily":{"body-sm":["Geist"],"label-lg":["JetBrains Mono"],"headline-lg":["Space Grotesk"],"body-lg":["Geist"],"headline-md":["Space Grotesk"],"label-md":["JetBrains Mono"],"headline-xl-mobile":["Space Grotesk"],"headline-xl":["Space Grotesk"],"body-md":["Geist"],"label-sm":["JetBrains Mono"]},"fontSize":{"body-sm":["12px",{"lineHeight":"18px","letterSpacing":"0.01em","fontWeight":"400"}],"label-lg":["13px",{"lineHeight":"16px","letterSpacing":"0.12em","fontWeight":"500"}],"headline-lg":["24px",{"lineHeight":"32px","letterSpacing":"0.04em","fontWeight":"600"}],"body-lg":["16px",{"lineHeight":"24px","letterSpacing":"0em","fontWeight":"400"}],"headline-md":["20px",{"lineHeight":"28px","letterSpacing":"0.02em","fontWeight":"500"}],"label-md":["11px",{"lineHeight":"14px","letterSpacing":"0.16em","fontWeight":"500"}],"headline-xl-mobile":["28px",{"lineHeight":"36px","letterSpacing":"0.06em","fontWeight":"700"}],"headline-xl":["40px",{"lineHeight":"48px","letterSpacing":"0.08em","fontWeight":"700"}],"body-md":["14px",{"lineHeight":"20px","letterSpacing":"0.01em","fontWeight":"400"}],"label-sm":["9px",{"lineHeight":"12px","letterSpacing":"0.2em","fontWeight":"600"}]}}}};</script><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface text-on-surface font-body-md text-body-md flex flex-col min-h-screen relative selection:bg-primary-container selection:text-on-primary-container"><div class="pointer-events-none fixed inset-0 z-40 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(13,14,19,0.95)_100%)]"></div><main class="flex flex-col relative w-full min-h-screen bg-surface pt-safe pb-safe"><div class="flex flex-col w-full relative select-none">
+<!-- Diegetic Audio Cue Synthesizer & Telemetry Tick Audio Effect Script placeholder -->
+<!-- Tactical HUD Masthead: District Nav & Satellite Link -->
+<div class="px-margin pt-2 pb-3 flex items-center justify-between bg-surface-container-lowest/80 backdrop-blur-md">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="relative flex items-center justify-center w-6 h-6 bg-surface-container-high rounded-sm">
+<span class="material-symbols-outlined text-secondary text-body-lg">radar</span>
+<span class="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-primary-container animate-ping"></span>
+<span class="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-primary-container"></span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-space-xs">
+<span class="font-label-sm text-label-sm uppercase text-secondary tracking-widest">TACTICAL GPS // NGA-LOS-04</span>
+<span class="px-1 py-0.2 bg-surface-container-highest text-tertiary font-label-sm text-label-sm rounded-sm">GRID 06°35'N</span>
+</div>
+<h1 class="font-headline-md text-headline-md tracking-tight text-on-surface truncate uppercase">LAGOS MAINLAND CORRIDOR</h1>
+</div>
+</div>
+<div class="flex items-center gap-2">
+<div class="flex flex-col items-end">
+<span class="font-label-sm text-label-sm text-tertiary">SAT-LINK LOCK</span>
+<div class="flex items-center gap-1">
+<span class="font-label-md text-label-md text-secondary font-bold">98.4%</span>
+<span class="material-symbols-outlined text-secondary text-body-sm">cell_tower</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Realtime Sector Telemetry Bar -->
+<div class="px-margin py-2 bg-surface-container-low flex items-center justify-between text-tertiary">
+<div class="flex items-center gap-space-md min-w-0 overflow-x-auto no-scrollbar">
+<div class="flex items-center gap-1.5 shrink-0">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary-container"></span>
+<span class="font-label-sm text-label-sm text-on-surface">HARMATTAN DUSK</span>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<span class="material-symbols-outlined text-body-sm text-secondary">thermostat</span>
+<span class="font-label-sm text-label-sm text-on-surface">28°C</span>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<span class="material-symbols-outlined text-body-sm text-tertiary">water_drop</span>
+<span class="font-label-sm text-label-sm text-on-surface">84% RH</span>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<span class="material-symbols-outlined text-body-sm text-secondary">visibility</span>
+<span class="font-label-sm text-label-sm text-on-surface">VIS: 92%</span>
+</div>
+</div>
+<div class="shrink-0 pl-2">
+<span class="font-label-sm text-label-sm text-primary px-1.5 py-0.5 bg-primary-container/20 rounded-sm">DANFO GRIDLOCK: HIGH</span>
+</div>
+</div>
+<!-- Primary Interactive Cartography Viewport -->
+<div class="relative w-full h-[375px] bg-surface-container-lowest overflow-hidden flex flex-col justify-between p-3">
+<!-- Topographic & Tactical Street Grid SVG Simulation -->
+<svg class="absolute inset-0 w-full h-full object-cover pointer-events-none opacity-90" preserveaspectratio="none" viewbox="0 0 400 375">
+<defs>
+<!-- Grid pattern -->
+<pattern height="30" id="tacticalGrid" patternunits="userSpaceOnUse" width="30">
+<path d="M 30 0 L 0 0 0 30" fill="none" stroke="#292a2f" stroke-dasharray="2,3" stroke-width="0.75"></path>
+</pattern>
+<!-- Luminous Amber Traffic Pulse -->
+<lineargradient id="amberTransitGlow" x1="0%" x2="100%" y1="0%" y2="100%">
+<stop offset="0%" stop-color="#ee9800" stop-opacity="0.9"></stop>
+<stop offset="50%" stop-color="#ffb95f" stop-opacity="1"></stop>
+<stop offset="100%" stop-color="#ee9800" stop-opacity="0.3"></stop>
+</lineargradient>
+<!-- Crimson Danger Artery -->
+<lineargradient id="crimsonAlert" x1="0%" x2="100%" y1="0%" y2="0%">
+<stop offset="0%" stop-color="#dc2626" stop-opacity="0.8"></stop>
+<stop offset="100%" stop-color="#93000a" stop-opacity="0.2"></stop>
+</lineargradient>
+</defs>
+<!-- Grid Layer -->
+<rect fill="url(#tacticalGrid)" height="100%" opacity="0.45" width="100%"></rect>
+<!-- Contour Topo Curves -->
+<path d="M-20,90 Q90,140 180,80 T380,120 T440,60" fill="none" opacity="0.4" stroke="#34343a" stroke-width="1.2"></path>
+<path d="M-20,180 Q100,220 220,170 T420,230" fill="none" opacity="0.35" stroke="#34343a" stroke-width="1.2"></path>
+<path d="M-10,290 Q120,330 250,270 T430,310" fill="none" opacity="0.4" stroke="#34343a" stroke-width="1.2"></path>
+<!-- Secondary Roads -->
+<path d="M 50,375 L 80,240 L 160,200 L 190,120 L 210,0" fill="none" stroke="#292a2f" stroke-linecap="round" stroke-width="5"></path>
+<path d="M 0,210 L 160,200 L 310,245 L 400,215" fill="none" stroke="#292a2f" stroke-linecap="round" stroke-width="4.5"></path>
+<path d="M 190,120 L 330,90 L 400,105" fill="none" stroke="#292a2f" stroke-linecap="round" stroke-width="4"></path>
+<!-- Express Artery / Lagos Flyover Bridge (Ikorodu Rd / Oshodi-Ikeja Interchange) -->
+<path d="M 20,360 C 110,310 120,220 200,180 C 270,145 310,95 380,20" fill="none" stroke="#1a1b21" stroke-linecap="round" stroke-width="11"></path>
+<!-- Elevated Flyover Concrete Rim -->
+<path d="M 20,360 C 110,310 120,220 200,180 C 270,145 310,95 380,20" fill="none" stroke="#38393f" stroke-linecap="round" stroke-width="8"></path>
+<!-- Dense Glowing Danfo Traffic Pulse (Yellow-Amber Buses Queue) -->
+<path class="animate-pulse" d="M 20,360 C 110,310 120,220 200,180 C 270,145 310,95 380,20" fill="none" stroke="url(#amberTransitGlow)" stroke-dasharray="14,9" stroke-linecap="round" stroke-width="3"></path>
+<!-- GPS Routing Line from Player to Active Waypoint -->
+<path d="M 125,285 L 160,200 L 200,180 L 265,148 L 290,75" fill="none" id="gpsRoute" stroke="#ffb95f" stroke-dasharray="6,4" stroke-linecap="round" stroke-width="2.5"></path>
+<!-- Danger Hazard Splay Zone at Fadeyi Checkpoint -->
+<circle cx="160" cy="200" fill="#dc2626" fill-opacity="0.12" r="28"></circle>
+<circle cx="160" cy="200" fill="none" r="18" stroke="#dc2626" stroke-dasharray="4,3" stroke-width="1.2"></circle>
+<!-- Radar Sweep Line Animation -->
+<line stroke="#ffddb8" stroke-dasharray="1,5" stroke-opacity="0.25" stroke-width="0.5" x1="125" x2="350" y1="285" y2="70"></line>
+</svg>
+<!-- Top Tactical Metadata Overlay -->
+<div class="relative z-10 flex justify-between items-start">
+<div class="bg-surface-container-high/90 backdrop-blur-md px-2.5 py-1.5 rounded-sm flex flex-col gap-0.5 shadow-md">
+<span class="font-label-sm text-label-sm text-tertiary">PRIMARY SECTOR</span>
+<span class="font-headline-md text-headline-md text-on-surface leading-none">FADEYI // OSHODI</span>
+<span class="font-label-sm text-label-sm text-secondary flex items-center gap-1 mt-0.5">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span> ELEVATED CORRIDOR 02
+        </span>
+</div>
+<div class="flex flex-col gap-1 items-end">
+<button class="bg-surface-container-high/90 text-on-surface hover:text-secondary p-1.5 rounded-sm flex items-center justify-center transition active:scale-95 shadow-md">
+<span class="material-symbols-outlined text-body-md">layers</span>
+</button>
+<button class="bg-surface-container-high/90 text-on-surface hover:text-secondary p-1.5 rounded-sm flex items-center justify-center transition active:scale-95 shadow-md">
+<span class="material-symbols-outlined text-body-md">my_location</span>
+</button>
+</div>
+</div>
+<!-- Diegetic Marker Overlay Pins -->
+<!-- Pin 1: Player Self Vector (Rider on Okada/Motorcycle) -->
+<div class="absolute left-[113px] top-[273px] z-20 flex flex-col items-center pointer-events-auto">
+<div class="relative flex items-center justify-center">
+<span class="absolute w-8 h-8 rounded-full bg-secondary/20 animate-ping"></span>
+<div class="w-6 h-6 bg-secondary rounded-full flex items-center justify-center shadow-lg transform -rotate-45">
+<span class="material-symbols-outlined text-on-secondary text-body-sm font-bold">navigation</span>
+</div>
+</div>
+<div class="mt-1 px-1.5 py-0.5 bg-surface-container-lowest/90 rounded-sm">
+<span class="font-label-sm text-label-sm text-secondary font-bold">YOU (KASEEM)</span>
+</div>
+</div>
+<!-- Pin 2: Active Story Waypoint (Ikeja Tech Hub Handover Drive) -->
+<div class="absolute left-[265px] top-[48px] z-20 flex flex-col items-center cursor-pointer group">
+<div class="relative flex items-center justify-center">
+<span class="absolute w-10 h-10 rounded-full bg-secondary-container/30 animate-ping"></span>
+<div class="w-8 h-8 bg-surface-container-lowest rounded-sm flex items-center justify-center shadow-xl">
+<span class="material-symbols-outlined text-secondary text-headline-md animate-bounce">priority_high</span>
+</div>
+</div>
+<div class="mt-1 px-2 py-0.5 bg-surface-container-high/95 rounded-sm flex flex-col items-center shadow-md">
+<span class="font-label-sm text-label-sm text-secondary font-bold tracking-tight">IKEJA TECH HUB</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-mono">820m // OBJECTIVE</span>
+</div>
+</div>
+<!-- Pin 3: Hazard Zone (Agbero Checkpoint) -->
+<div class="absolute left-[135px] top-[175px] z-20 flex flex-col items-center">
+<div class="w-7 h-7 bg-surface-container-lowest rounded-full flex items-center justify-center shadow-md">
+<span class="material-symbols-outlined text-primary text-body-md">shield</span>
+</div>
+<div class="mt-1 px-1.5 py-0.2 bg-surface-container-lowest/90 rounded-sm">
+<span class="font-label-sm text-label-sm text-primary font-bold">AGBERO TAX</span>
+</div>
+</div>
+<!-- Pin 4: Safehouse (Fadeyi Room 12) -->
+<div class="absolute left-[45px] top-[220px] z-20 flex flex-col items-center">
+<div class="w-6 h-6 bg-surface-container-highest rounded-sm flex items-center justify-center shadow-sm">
+<span class="material-symbols-outlined text-tertiary-fixed text-body-sm">night_shelter</span>
+</div>
+<div class="mt-0.5 px-1 py-0.2 bg-surface-container-lowest/80 rounded-sm">
+<span class="font-label-sm text-label-sm text-tertiary">SAFEHOUSE</span>
+</div>
+</div>
+<!-- Pin 5: Commercial Partner Billboard Drop (Black Stallion) -->
+<div class="absolute left-[285px] top-[215px] z-20 flex flex-col items-center">
+<div class="w-6 h-6 bg-surface-container-high rounded-full flex items-center justify-center shadow-md">
+<span class="material-symbols-outlined text-secondary-fixed text-body-sm">storefront</span>
+</div>
+<div class="mt-0.5 px-1 py-0.2 bg-surface-container-lowest/80 rounded-sm">
+<span class="font-label-sm text-label-sm text-secondary-fixed">STALLION DEPOT</span>
+</div>
+</div>
+<!-- Viewport Compass & Dynamic Distance Ticker -->
+<div class="relative z-10 flex justify-between items-end">
+<div class="bg-surface-container-lowest/90 px-2 py-1 rounded-sm flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary text-body-sm">explore</span>
+<span class="font-label-sm text-label-sm text-on-surface">HEADING: 034° NNE</span>
+</div>
+<div class="bg-surface-container-lowest/90 px-2.5 py-1 rounded-sm flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-secondary-container animate-pulse"></span>
+<span class="font-label-sm text-label-sm text-on-surface tracking-wider">LIVE DANFO TELEMETRY</span>
+</div>
+</div>
+</div>
+<!-- Active Objective Strategic Card -->
+<div class="px-margin pt-space-md flex flex-col gap-space-sm">
+<div class="bg-surface-container-high rounded-sm p-3 relative overflow-hidden shadow-lg">
+<div class="absolute top-0 left-0 bottom-0 w-1 bg-secondary-container"></div>
+<div class="flex justify-between items-start mb-2">
+<div class="flex items-center gap-2">
+<span class="px-1.5 py-0.5 bg-secondary-container text-on-secondary font-label-sm text-label-sm font-bold uppercase rounded-sm">
+            ACTIVE WAYPOINT
+          </span>
+<span class="font-label-sm text-label-sm text-tertiary font-mono">PRIORITY TIER 1</span>
+</div>
+<div class="text-right">
+<span class="font-label-md text-label-md text-secondary font-bold">₦185,000</span>
+<span class="font-label-sm text-label-sm text-tertiary ml-1">+45 REP</span>
+</div>
+</div>
+<div class="flex items-start justify-between gap-2">
+<div>
+<h2 class="font-headline-md text-headline-md text-on-surface leading-tight">Ikeja Tech Hub — Handover Drive</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1 line-clamp-2">
+            Deliver encrypted hardware drive to contact at Awolowo Glasshouse before night curfew. Avoid elevated toll point if carrying hot merchandise.
+          </p>
+</div>
+</div>
+<!-- Route Status Indicators -->
+<div class="mt-3 pt-2.5 bg-surface-container-lowest/60 -mx-3 -mb-3 px-3 py-2 flex items-center justify-between">
+<div class="flex items-center gap-space-md">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-tertiary">EST. TRAVEL</span>
+<span class="font-label-md text-label-md text-on-surface font-bold">4 MIN 12 SEC</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-tertiary">DISTANCE</span>
+<span class="font-label-md text-label-md text-secondary font-bold">820 METERS</span>
+</div>
+</div>
+<div class="flex items-center gap-1 text-primary">
+<span class="material-symbols-outlined text-body-sm">warning</span>
+<span class="font-label-sm text-label-sm font-bold">1 CHOKEPOINT AHEAD</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Points of Interest Carousel / Dossier Selection -->
+<div class="px-margin pt-space-md">
+<div class="flex items-center justify-between mb-2">
+<span class="font-label-md text-label-md text-tertiary uppercase tracking-wider">CORRIDOR WAYPOINTS &amp; INTEL</span>
+<span class="font-label-sm text-label-sm text-secondary">3 SIGNALS IN RANGE</span>
+</div>
+<div class="flex flex-col gap-2">
+<!-- Item 1: Agbero Checkpoint -->
+<div class="p-2.5 bg-surface-container-low rounded-sm flex items-center justify-between hover:bg-surface-container transition cursor-pointer">
+<div class="flex items-center gap-2.5 min-w-0">
+<div class="w-8 h-8 rounded-sm bg-primary-container/20 flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-primary text-body-md">gavel</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-label-md text-label-md text-on-surface font-semibold truncate">Fadeyi Agbero Checkpoint</span>
+<span class="px-1 py-0.2 bg-primary-container text-on-primary-container font-label-sm text-label-sm rounded-sm">HAZARD</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Toll settlement: ₦1,500 or risk tyre spikes.</span>
+</div>
+</div>
+<div class="text-right shrink-0 pl-2">
+<span class="font-label-sm text-label-sm text-tertiary block">RANGE</span>
+<span class="font-label-md text-label-md text-primary font-bold">210m</span>
+</div>
+</div>
+<!-- Item 2: Commercial Landmark -->
+<div class="p-2.5 bg-surface-container-low rounded-sm flex items-center justify-between hover:bg-surface-container transition cursor-pointer">
+<div class="flex items-center gap-2.5 min-w-0">
+<div class="w-8 h-8 rounded-sm bg-secondary/15 flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-secondary text-body-md">ad</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-label-md text-label-md text-on-surface font-semibold truncate">Black Stallion Mega Billboard</span>
+<span class="px-1 py-0.2 bg-secondary-container text-on-secondary-container font-label-sm text-label-sm rounded-sm">DEPOT</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Sponsor cache drop available on rooftop catwalk.</span>
+</div>
+</div>
+<div class="text-right shrink-0 pl-2">
+<span class="font-label-sm text-label-sm text-tertiary block">SUPPLIES</span>
+<span class="font-label-md text-label-md text-secondary font-bold">480m</span>
+</div>
+</div>
+<!-- Item 3: Safehouse -->
+<div class="p-2.5 bg-surface-container-low rounded-sm flex items-center justify-between hover:bg-surface-container transition cursor-pointer">
+<div class="flex items-center gap-2.5 min-w-0">
+<div class="w-8 h-8 rounded-sm bg-tertiary-container/30 flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-tertiary-fixed text-body-md">lock</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1.5">
+<span class="font-label-md text-label-md text-on-surface font-semibold truncate">Fadeyi Room 12 Residence</span>
+<span class="px-1 py-0.2 bg-surface-container-highest text-tertiary font-label-sm text-label-sm rounded-sm">SAFEHOUSE</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface-variant truncate">Rest point, weapons stash &amp; heat cooldown.</span>
+</div>
+</div>
+<div class="text-right shrink-0 pl-2">
+<span class="font-label-sm text-label-sm text-tertiary block">SECURE</span>
+<span class="font-label-md text-label-md text-tertiary font-bold">340m</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Tactical Telemetry & Audio Ambience Sparkline -->
+<div class="px-margin pt-space-md">
+<div class="p-2.5 bg-surface-container-lowest rounded-sm flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary text-body-md animate-pulse">graphic_eq</span>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-tertiary">STREET AUDIO CHATTER</span>
+<span class="font-label-md text-label-md text-on-surface">OSHODI BUS PARK FM // 99.3 MHz</span>
+</div>
+</div>
+<div class="flex items-end gap-1 h-5">
+<div class="w-1 bg-secondary h-3 animate-pulse"></div>
+<div class="w-1 bg-secondary h-5"></div>
+<div class="w-1 bg-secondary h-2 animate-pulse"></div>
+<div class="w-1 bg-secondary h-4"></div>
+<div class="w-1 bg-primary-container h-5 animate-bounce"></div>
+</div>
+</div>
+</div>
+<!-- Bottom Tactical Gamepad Interaction Dock -->
+<div class="mt-space-lg px-margin pb-4 flex flex-col gap-2">
+<!-- Primary Controller Quick Triggers Grid -->
+<div class="grid grid-cols-2 gap-2">
+<!-- Button A: Route Navigation -->
+<button class="flex items-center justify-between px-3 py-2.5 bg-secondary-container text-on-secondary rounded-sm hover:brightness-110 active:scale-98 transition shadow-md">
+<div class="flex items-center gap-2 min-w-0">
+<div class="w-5 h-5 rounded-full bg-on-secondary/20 flex items-center justify-center font-label-sm text-label-sm font-bold text-on-secondary">
+            ✕
+          </div>
+<span class="font-label-md text-label-md font-bold tracking-wider truncate uppercase">ENGAGE ROUTE</span>
+</div>
+<span class="material-symbols-outlined text-body-md">turn_right</span>
+</button>
+<!-- Button B: Fast Travel Transit -->
+<button class="flex items-center justify-between px-3 py-2.5 bg-surface-container-high text-on-surface rounded-sm hover:bg-surface-bright active:scale-98 transition shadow-sm">
+<div class="flex items-center gap-2 min-w-0">
+<div class="w-5 h-5 rounded-sm bg-surface-container-highest flex items-center justify-center font-label-sm text-label-sm font-bold text-secondary">
+            ■
+          </div>
+<span class="font-label-md text-label-md font-bold tracking-wider truncate uppercase">DANFO TRANSIT</span>
+</div>
+<span class="font-label-sm text-label-sm text-secondary font-mono">₦300</span>
+</button>
+</div>
+<!-- Secondary Auxiliary Triggers Grid -->
+<div class="grid grid-cols-2 gap-2">
+<!-- Filter Button -->
+<button class="flex items-center justify-between px-3 py-2 bg-surface-container-low text-tertiary rounded-sm hover:bg-surface-container active:scale-98 transition">
+<div class="flex items-center gap-2 min-w-0">
+<div class="w-4 h-4 rounded-full bg-surface-container-highest flex items-center justify-center font-label-sm text-label-sm text-on-surface">
+            ▲
+          </div>
+<span class="font-label-sm text-label-sm tracking-wider truncate uppercase text-on-surface">FILTER THREATS</span>
+</div>
+<span class="material-symbols-outlined text-body-sm text-primary">filter_alt</span>
+</button>
+<!-- Return Button -->
+<button class="flex items-center justify-between px-3 py-2 bg-surface-container-low text-tertiary rounded-sm hover:bg-surface-container active:scale-98 transition">
+<div class="flex items-center gap-2 min-w-0">
+<div class="w-4 h-4 rounded-full bg-surface-container-highest flex items-center justify-center font-label-sm text-label-sm text-on-surface">
+            ●
+          </div>
+<span class="font-label-sm text-label-sm tracking-wider truncate uppercase text-on-surface">RETURN TO POV</span>
+</div>
+<span class="material-symbols-outlined text-body-sm text-tertiary">sports_motorsports</span>
+</button>
+</div>
+</div>
+</div>
+<script>
+  // Tactical Cartography Micro-interactions
+  document.addEventListener('DOMContentLoaded', () => {
+    const route = document.getElementById('gpsRoute');
+    if (route) {
+      let offset = 0;
+      setInterval(() => {
+        offset = (offset - 1.5) % 20;
+        route.style.strokeDashoffset = offset + 'px';
+      }, 50);
+    }
+  });
+</script></main></body></html>

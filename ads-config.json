@@ -1,0 +1,63 @@
+{
+  "interaction_range_m": 3.0,
+  "campaigns": [
+    {
+      "campaign_id": "naijarush_mobile",
+      "asset_tag": "OSHODI_FLYOVER_BB_01",
+      "screen_type": "billboard",
+      "display_name": "NaijaRush Mobile",
+      "cta": "Press E to rent & upload a poster",
+      "reward": { "type": "in_game_phone_data", "amount": 100 },
+      "disclaimer": "Fictional in-game promotion. Reward has no real-world value and requires no purchase.",
+      "traffic_tier": "high",
+      "daily_rent_ngn": 2500
+    },
+    {
+      "campaign_id": "mainland_style_market",
+      "asset_tag": "MARYLAND_FLYOVER_BB_03",
+      "screen_type": "billboard",
+      "display_name": "Mainland Style Market",
+      "cta": "Press E to rent & upload a poster",
+      "reward": { "type": "in_game_outfit_discount", "amount": 15 },
+      "disclaimer": "Fictional in-game promotion. Discount applies only to future in-game cosmetics.",
+      "traffic_tier": "high",
+      "daily_rent_ngn": 2500
+    },
+    {
+      "campaign_id": "crownview_cinemas",
+      "asset_tag": "SURULERE_CINEMA_LOBBY_01",
+      "screen_type": "digital_screen",
+      "display_name": "CrownView Cinemas",
+      "cta": "Press E to claim 200 experience points",
+      "reward": { "type": "in_game_xp", "amount": 200 },
+      "disclaimer": "Fictional in-game promotion. Experience points have no real-world value."
+    },
+    {
+      "campaign_id": "ekofresh_foods",
+      "asset_tag": "SURULERE_MALL_SCREEN_02",
+      "screen_type": "digital_screen",
+      "display_name": "EkoFresh Foods",
+      "cta": "Press E to claim a ₦300 food voucher",
+      "reward": { "type": "in_game_food_voucher", "amount": 300 },
+      "disclaimer": "Fictional in-game promotion. Voucher is redeemable only inside this game."
+    },
+    {
+      "campaign_id": "metroride_autos",
+      "asset_tag": "IKEJA_BUS_STOP_SCREEN_01",
+      "screen_type": "digital_screen",
+      "display_name": "MetroRide Autos",
+      "cta": "Press E to unlock a Keke test drive",
+      "reward": { "type": "vehicle_test_drive_unlock", "unlock_id": "keke_napep_test_drive" },
+      "disclaimer": "Fictional in-game promotion. The test-drive unlock is a gameplay feature, not a real vehicle offer."
+    },
+    {
+      "campaign_id": "skillup_naija",
+      "asset_tag": "OSHODI_MARKET_SCREEN_02",
+      "screen_type": "digital_screen",
+      "display_name": "SkillUp Naija",
+      "cta": "Press E to claim 250 experience points",
+      "reward": { "type": "in_game_xp", "amount": 250 },
+      "disclaimer": "Fictional in-game promotion. Experience points have no real-world value."
+    }
+  ]
+}

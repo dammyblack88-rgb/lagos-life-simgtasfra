@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>ONE WORLD — Lagos Edition | SimeonJr Studios</title>
+	<style>
+		:root { color-scheme: dark; font-family: Arial, sans-serif; }
+		html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #101417; }
+		#lagos-launcher { position: fixed; inset: 0; z-index: 12000; display: flex; align-items: center; padding: clamp(24px, 8vw, 112px); box-sizing: border-box; color: #f5f0e8; background: linear-gradient(90deg, rgba(5,10,12,.94) 0%, rgba(8,14,17,.78) 42%, rgba(9,15,17,.08) 100%), radial-gradient(ellipse at 72% 68%, rgba(205,124,54,.36), transparent 44%), linear-gradient(180deg,#263744 0%,#bd7950 57%,#151b1c 58%,#070b0d 100%); font: 13px/1.45 Arial,sans-serif; }
+		#lagos-launcher::before { content:""; position:absolute; inset:0; pointer-events:none; opacity:.5; background:linear-gradient(180deg,transparent 58%,rgba(0,0,0,.78)),repeating-linear-gradient(90deg,transparent 0 4.5vw,rgba(8,13,14,.82) 4.5vw 6.3vw,transparent 6.3vw 8vw); clip-path:polygon(0 46%,100% 34%,100% 100%,0 100%); animation:city-drift 32s ease-in-out infinite alternate; }
+		#lagos-launcher::after { content:""; position:absolute; inset:58% -10% -30%; pointer-events:none; opacity:.38; transform:perspective(360px) rotateX(58deg); transform-origin:top; background:repeating-linear-gradient(180deg,rgba(255,218,141,.22) 0 2px,transparent 2px 38px),linear-gradient(90deg,transparent 49.8%,rgba(243,211,154,.5) 50%,transparent 50.2%); animation:road-glide 18s linear infinite; }
+		@keyframes city-drift { from { background-position:0 0; } to { background-position:52px 0; } }
+		@keyframes road-glide { from { background-position:0 0; } to { background-position:0 180px; } }
+		#launcher-panel { position:relative; z-index:1; width:min(610px,100%); max-height:calc(100vh - 48px); overflow-y:auto; padding:22px; box-sizing:border-box; border:1px solid rgba(206,177,116,.68); border-radius:8px; background:repeating-linear-gradient(135deg,rgba(255,255,255,.018) 0 2px,transparent 2px 8px),linear-gradient(145deg,rgba(65,60,50,.92),rgba(12,17,18,.95) 52%,rgba(37,39,35,.93)); box-shadow:0 24px 70px rgba(0,0,0,.42),inset 0 1px rgba(245,224,175,.22),inset 0 0 0 4px rgba(0,0,0,.2); }
+		#launcher-panel::after { content:""; position:absolute; inset:6px; border:1px solid rgba(225,197,135,.18); pointer-events:none; }
+		#launcher-panel > * { position:relative; z-index:1; }
+		#launcher-heading { margin-bottom:26px; }
+		#launcher-heading strong { color:#edcf7f; font-size:11px; letter-spacing:3px; }
+		#launcher-title { margin:12px 0 0; font-size:clamp(54px,9vw,100px); font-weight:900; line-height:.86; letter-spacing:-5px; text-shadow:0 8px 40px rgba(0,0,0,.55); }
+		#launcher-edition { margin:14px 0 4px; color:#f2d89a; font-size:12px; font-weight:700; letter-spacing:4px; }
+		#launcher-studio { margin:0 0 16px; color:#e4e6df; font-size:10px; letter-spacing:3px; }
+		#launcher-intro { margin:0; color:#e0e0d8; font-size:13px; }
+		#lagos-launcher label { display:block; margin:14px 0 5px; color:#d7d0c4; font-weight:700; }
+		#lagos-launcher select, #lagos-launcher button { box-sizing:border-box; color:#f5f0e8; background:rgba(13,20,22,.58); border:0; border-bottom:1px solid rgba(255,255,255,.28); border-radius:0; }
+		#lagos-launcher select { width:100%; padding:10px 4px; }
+		#lagos-launcher button { padding:12px 16px; font-weight:700; letter-spacing:1.6px; cursor:pointer; text-align:left; }
+		#lagos-launcher button:focus-visible, #lagos-launcher select:focus-visible { outline:2px solid #e8c86d; outline-offset:2px; }
+		#origin-cards { display:grid; gap:7px; max-height:25vh; overflow-y:auto; }
+		.origin-card { padding:10px !important; color:#f5f0e8 !important; text-align:left; background:rgba(12,18,19,.58) !important; border-bottom:1px solid rgba(226,195,107,.3) !important; cursor:pointer; }
+		.origin-card[aria-pressed="true"] { color:#f7dfa0 !important; border-color:#e2c36b !important; background:rgba(112,82,27,.3) !important; }
+		.origin-card strong { display:block; margin-bottom:4px; }
+		.origin-card span { display:block; color:#d1d6d3; font-size:11px; }
+		.territory-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+		.territory-card { text-align:left; background:rgba(12,18,19,.58) !important; }
+		.territory-card[aria-pressed="true"] { color:#f7dfa0 !important; border-color:#e2c36b !important; background:rgba(112,82,27,.3) !important; }
+		.territory-card strong, .territory-card span { display:block; }
+		.territory-card span { margin-top:4px; color:#d1d6d3; font-size:10px; }
+		#territory { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+		#life-path { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+		#launcher-actions { display:flex; flex-direction:column; gap:4px; width:min(320px,100%); margin-top:20px; }
+		#launcher-actions button { margin:0; background:transparent; border-bottom:1px solid rgba(255,255,255,.18); transition:color .18s ease, padding-left .18s ease; }
+		#launcher-actions button:hover { color:#f5d477 !important; padding-left:24px; }
+		#new-adventure { color:#f5d477 !important; font-size:14px; }
+		#continue-adventure, #settings-toggle, #controls-toggle { color:#f5f0e8; font-size:11px; }
+		#continue-adventure[hidden] { display:none !important; }
+		#launcher-settings { width:min(620px,100%); margin-top:20px; padding:16px; background:rgba(5,10,12,.82); border-left:2px solid #e2c36b; }
+		#launcher-status { min-height:18px; margin-top:14px; color:#d5d0c8; font-size:11px; }
+		#asset-workshop-link { display:inline-block; margin-top:14px; color:#edcf7f; text-decoration:none; font-weight:bold; }
+		#asset-workshop-link:hover { text-decoration: underline; }
+		#controls-overlay { position:fixed; inset:0; z-index:13000; display:none; align-items:center; justify-content:center; padding:20px; background:rgba(4,8,10,.88); color:#f5f0e8; }
+		#controls-overlay[aria-hidden="false"] { display:flex; }
+		#controls-panel { width:min(520px,100%); padding:22px; border-left:2px solid #e2c36b; background:rgba(9,15,17,.96); }
+		#controls-panel h2 { margin:0 0 14px; color:#f0d48b; font-size:12px; letter-spacing:2px; }
+		#controls-panel p { margin:8px 0; color:#d1d9d6; }
+		#controls-close { margin-top:16px; }
+		#map-attribution { position:fixed; bottom:8px; right:12px; z-index:10000; color:#f5f0e8; background:rgba(12,16,20,.65); padding:4px 7px; border-radius:3px; font:10px Arial,sans-serif; pointer-events:none; }
+		@media (max-width: 760px) {
+			#origin-cards { max-height:22vh; }
+			#lagos-launcher { padding:22px; background-position:center; }
+			#launcher-title { letter-spacing:-3px; }
+			#map-attribution { right:8px; bottom:4px; max-width:calc(100vw - 24px); line-height:1.3; }
+		}
+		@media (max-width: 500px) { #controls { display: none !important; } }
+		@media (prefers-reduced-motion: reduce) { #lagos-launcher::before, #lagos-launcher::after { animation:none; } }
+	</style>
+</head>
+<body>
+	<form id="lagos-launcher">
+		<div id="launcher-panel">
+			<div id="launcher-heading">
+				<strong>◇ ONE WORLD</strong>
+				<h1 id="launcher-title">ONE<br>WORLD</h1>
+				<p id="launcher-edition">LAGOS EDITION</p>
+				<p id="launcher-studio">SIMEONJR STUDIOS</p>
+				<p id="launcher-intro">Choose your start. Work, eat, build, and make your own Lagos story.</p>
+			</div>
+			<div id="launcher-actions">
+				<button id="new-adventure" type="submit">ENTER LAGOS</button>
+				<button id="continue-adventure" type="button">CONTINUE</button>
+				<button id="settings-toggle" type="button" aria-expanded="false">SETTINGS</button>
+				<button id="controls-toggle" type="button">CONTROLS GUIDE</button>
+			</div>
+			<div id="launcher-settings" hidden>
+				<div hidden>
+					<select id="country"></select>
+					<select id="region"></select>
+				</div>
+				<label for="territory">Starting territory</label>
+				<select id="territory" aria-hidden="true" tabindex="-1">
+					<option value="mainland">Lagos Mainland</option>
+					<option value="island">Lagos Island</option>
+				</select>
+				<div id="territory-cards" class="territory-cards" role="group" aria-label="Choose starting territory">
+					<button class="territory-card" type="button" data-territory="mainland" aria-pressed="true">
+						<strong>Lagos Mainland</strong><span>Maryland, Oshodi and Surulere</span>
+					</button>
+					<button class="territory-card" type="button" data-territory="island" aria-pressed="false">
+						<strong>Lagos Island</strong><span>Third Mainland Bridge waterfront</span>
+					</button>
+				</div>
+				<label for="life-path">Life origin</label>
+				<select id="life-path" aria-hidden="true" tabindex="-1"></select>
+				<div id="origin-cards" role="group" aria-label="Choose your Lagos origin"></div>
+				<label for="district">Starting district</label>
+				<select id="district">
+					<option value="oshodi">Oshodi</option>
+					<option value="maryland">Maryland</option>
+					<option value="surulere">Surulere</option>
+					<option value="third_mainland_bridge">Third Mainland Bridge</option>
+				</select>
+				<label for="mode">Graphics quality</label>
+				<select id="mode">
+					<option value="low">Low · integrated graphics</option>
+					<option value="medium">Medium · balanced</option>
+					<option value="high">High · Ultra PBR</option>
+				</select>
+				<label for="world">World</label>
+				<select id="world">
+					<option value="lagos">Lagos</option>
+					<option value="classic">Classic Sketchbook</option>
+				</select>
+				<button id="new-game" type="button">START A NEW GAME · CLEAR LOCAL SAVE</button>
+				<a id="asset-workshop-link" href="asset-workshop.html" target="_blank" rel="noopener">OPEN ASSET WORKSHOP ↗</a>
+			</div>
+			<div id="launcher-status" role="status" aria-live="polite">Select Enter Lagos to start.</div>
+		</div>
+	</form>
+	<div id="controls-overlay" aria-hidden="true">
+		<section id="controls-panel">
+			<h2>FIELD CONTROLS</h2>
+			<p><strong>WASD</strong> Move · <strong>Mouse</strong> Look</p>
+			<p><strong>E</strong> Interact / body swap with a targeted resident · <strong>F</strong> Drive</p>
+			<p><strong>G</strong> Board Danfo (₦400) · <strong>P</strong> Phone</p>
+			<p><strong>Hold R</strong> Radio wheel while driving · <strong>M</strong> Map</p>
+			<p><strong>B</strong> Build mode · <strong>ESC</strong> Pause</p>
+			<button id="controls-close" type="button">BACK</button>
+		</section>
+	</div>
+	<div id="map-attribution">OpenStreetMap contributors (ODbL) for OSM-sourced districts &middot; local map data; Paradise Heat is separate.</div>
+	<script src="build/sketchbook.min.js"></script>
+	<script src="lagos-launcher.js"></script>
+</body>
+</html>
