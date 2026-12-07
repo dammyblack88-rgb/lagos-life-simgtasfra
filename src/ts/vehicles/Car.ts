@@ -8,6 +8,10 @@ import * as Utils from '../core/FunctionLibrary';
 import { SpringSimulator } from '../physics/spring_simulation/SpringSimulator';
 import { World } from '../world/World';
 import { EntityType } from '../enums/EntityType';
+import {
+	attachNigerianLicensePlates,
+	NigerianPlateClass
+} from './NigerianLicensePlate';
 
 export class Car extends Vehicle implements IControllable
 {
@@ -33,7 +37,7 @@ export class Car extends Vehicle implements IControllable
 	private canTiltForwards: boolean = false;
 	private characterWantsToExit: boolean = false;
 
-	constructor(gltf: any)
+	constructor(gltf: any, plateClass: NigerianPlateClass = 'private')
 	{
 		super(gltf, {
 			radius: 0.25,
@@ -47,6 +51,10 @@ export class Car extends Vehicle implements IControllable
 		});
 
 		this.readCarData(gltf);
+		this.materials.push.apply(
+			this.materials,
+			attachNigerianLicensePlates(this, gltf.scene, plateClass)
+		);
 
 		this.collision.preStep = (body: CANNON.Body) => { this.physicsPreStep(body, this); };
 

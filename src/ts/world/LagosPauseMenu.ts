@@ -6,6 +6,8 @@ export interface LagosPauseMenuActions
 {
 	getGraphicsTier(): GraphicsTier;
 	setGraphicsTier(tier: GraphicsTier): void;
+	isAutoQualityEnabled(): boolean;
+	setAutoQualityEnabled(enabled: boolean): void;
 	getAtmosphereMood(): AtmosphereMood;
 	setAtmosphereMood(mood: AtmosphereMood): void;
 	setMusicEnabled(enabled: boolean): void;
@@ -277,6 +279,15 @@ export class LagosPauseMenu
 			this.render();
 		}, this.actions.getGraphicsTier() === 'Ultra PBR Mode'));
 		graphics.appendChild(graphicsRow);
+		graphics.appendChild(this.makeButton(
+			this.actions.isAutoQualityEnabled() ? 'AUTO QUALITY  /  ON' : 'AUTO QUALITY  /  OFF',
+			() =>
+			{
+				this.actions.setAutoQualityEnabled(!this.actions.isAutoQualityEnabled());
+				this.render();
+			},
+			this.actions.isAutoQualityEnabled()
+		));
 		const atmosphere = this.makeCard(
 			'ATMOSPHERE',
 			'Adjust the Lagos sky, haze and reflective environment.'

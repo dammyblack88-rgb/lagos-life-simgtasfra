@@ -112,6 +112,18 @@ interface RoadsideBusinessLocation
 	elevation: number;
 }
 
+interface LagoonBoat
+{
+	chunkKey: string;
+	mesh: THREE.Group;
+	centerX: number;
+	centerZ: number;
+	travelLength: number;
+	lateralOffset: number;
+	progress: number;
+	travelsAlongZ: boolean;
+}
+
 const districtCenters: { [district: string]: DistrictCenter } = {
 	oshodi: { latitude: 6.5568, longitude: 3.3488 },
 	maryland: { latitude: 6.5712865, longitude: 3.3645255 },
@@ -139,10 +151,18 @@ export class RealLagosChunkBuilder implements IUpdatable
 	private groundTilePaths: { [key: string]: string } = {};
 	private waterTexture: THREE.CanvasTexture;
 	private waterOffset: number = 0;
+	private lagoonBoats: LagoonBoat[] = [];
+	private lagoonBoatHullGeometry: THREE.BoxGeometry;
+	private lagoonBoatBowGeometry: THREE.ConeGeometry;
+	private lagoonBoatCabinGeometry: THREE.BoxGeometry;
+	private lagoonBoatHullMaterial: THREE.MeshStandardMaterial;
+	private lagoonBoatCabinMaterial: THREE.MeshStandardMaterial;
 	private asphalt: THREE.MeshStandardMaterial;
 	private devAsphalt: THREE.MeshBasicMaterial;
 	private concrete: THREE.MeshStandardMaterial;
 	private devConcrete: THREE.MeshBasicMaterial;
+	private buildingBatchConcrete: THREE.MeshStandardMaterial;
+	private devBuildingBatchConcrete: THREE.MeshBasicMaterial;
 	private buildingMaterials: THREE.MeshStandardMaterial[] = [];
 	private devBuildingMaterials: THREE.MeshBasicMaterial[] = [];
 	private windowGeometry: THREE.BoxGeometry;
@@ -235,6 +255,8 @@ export class RealLagosChunkBuilder implements IUpdatable
 			color: 0xffffff,
 			map: world.surfaceTextures.concrete
 		});
+		this.buildingBatchConcrete = this.concrete.clone();
+		this.devBuildingBatchConcrete = this.devConcrete.clone();
 		this.windowGeometry = new THREE.BoxGeometry(1, 1, 0.08);
 		this.balconyGeometry = new THREE.BoxGeometry(1, 0.12, 0.55);
 		this.balconyGrilleGeometry = new THREE.BoxGeometry(1, 1, 1);
@@ -374,6 +396,19 @@ export class RealLagosChunkBuilder implements IUpdatable
 			world.sky.csm.setupMaterial(this.businessRoofMaterials[kind]);
 		});
 		this.waterTexture = this.createWaterTexture();
+		this.lagoonBoatHullGeometry = new THREE.BoxGeometry(4.2, 0.32, 1.15);
+		this.lagoonBoatBowGeometry = new THREE.ConeGeometry(0.58, 0.9, 5);
+		this.lagoonBoatCabinGeometry = new THREE.BoxGeometry(1.1, 0.62, 0.86);
+		this.lagoonBoatHullMaterial = new THREE.MeshStandardMaterial({
+			color: 0x735033,
+			roughness: 0.84
+		});
+		this.lagoonBoatCabinMaterial = new THREE.MeshStandardMaterial({
+			color: 0x344c50,
+			roughness: 0.76
+		});
+		world.sky.csm.setupMaterial(this.lagoonBoatHullMaterial);
+		world.sky.csm.setupMaterial(this.lagoonBoatCabinMaterial);
 
 		const colors = [0x9b8a73, 0x9a9c92, 0xb19c79, 0x777d7b, 0xa5815d];
 		colors.forEach((color) =>
@@ -399,6 +434,8 @@ export class RealLagosChunkBuilder implements IUpdatable
 			this.devAsphalt,
 			this.concrete,
 			this.devConcrete,
+			this.buildingBatchConcrete,
+			this.devBuildingBatchConcrete,
 			this.windowMaterial,
 			this.devWindowMaterial,
 			this.windowGeometry,
@@ -439,6 +476,13 @@ export class RealLagosChunkBuilder implements IUpdatable
 				queue.registerPersistentResource(material.map);
 			}
 		});
+		[
+			this.lagoonBoatHullGeometry,
+			this.lagoonBoatBowGeometry,
+			this.lagoonBoatCabinGeometry,
+			this.lagoonBoatHullMaterial,
+			this.lagoonBoatCabinMaterial
+		].forEach((resource) => queue.registerPersistentResource(resource));
 		if (this.shopSignMaterial.map !== null)
 		{
 			queue.registerPersistentResource(this.shopSignMaterial.map);
@@ -470,6 +514,7 @@ export class RealLagosChunkBuilder implements IUpdatable
 		world.graphicsTierManager.registerWetSurfaceMaterial(this.asphalt);
 		world.sky.csm.setupMaterial(this.asphalt);
 		world.sky.csm.setupMaterial(this.concrete);
+		world.sky.csm.setupMaterial(this.buildingBatchConcrete);
 		this.buildingMaterials.forEach((material) => world.sky.csm.setupMaterial(material));
 		world.sky.csm.setupMaterial(this.roofTerracotta);
 		world.sky.csm.setupMaterial(this.roofMetal);
@@ -489,6 +534,27 @@ export class RealLagosChunkBuilder implements IUpdatable
 		this.waterOffset = (this.waterOffset + timeStep * 0.006) % 1;
 		this.waterTexture.offset.x = this.waterOffset;
 		this.waterTexture.offset.y = this.waterOffset * 0.35;
+		this.lagoonBoats.forEach((boat) =>
+		{
+			boat.progress = (boat.progress + timeStep * 0.012) % 1;
+			const along = (boat.progress - 0.5) * boat.travelLength;
+			if (boat.travelsAlongZ)
+			{
+				boat.mesh.position.set(
+					boat.centerX + boat.lateralOffset,
+					0.16,
+					boat.centerZ + along
+				);
+			}
+			else
+			{
+				boat.mesh.position.set(
+					boat.centerX + along,
+					0.16,
+					boat.centerZ + boat.lateralOffset
+				);
+			}
+		});
 	}
 
 	public get hasOSMData(): boolean
@@ -720,6 +786,9 @@ export class RealLagosChunkBuilder implements IUpdatable
 		bodies.forEach((body) => this.world.physicsWorld.remove(body));
 		delete this.collisionBodies[chunk.key];
 		delete this.groundChunks[chunk.key];
+		this.lagoonBoats = this.lagoonBoats.filter((boat) =>
+			boat.chunkKey !== chunk.key
+		);
 	}
 
 	private getRoadsForAssetModels(chunk: ChunkCoordinates): RoadSegment[]
@@ -2272,6 +2341,58 @@ export class RealLagosChunkBuilder implements IUpdatable
 			new THREE.MeshBasicMaterial({ color: 0x3e7482, map: this.waterTexture }),
 			material
 		);
+		this.addLagoonBoat(
+			root,
+			width,
+			depth,
+			(minX + maxX) * 0.5,
+			(minZ + maxZ) * 0.5
+		);
+	}
+
+	private addLagoonBoat(
+		root: THREE.Group,
+		width: number,
+		depth: number,
+		centerX: number,
+		centerZ: number
+	): void
+	{
+		const travelsAlongZ = depth >= width;
+		const crossSection = travelsAlongZ ? width : depth;
+		const boat = new THREE.Group();
+		boat.name = 'Lagoon_Passing_Boat';
+		const hull = new THREE.Mesh(this.lagoonBoatHullGeometry, this.lagoonBoatHullMaterial);
+		hull.position.y = 0.14;
+		const bow = new THREE.Mesh(this.lagoonBoatBowGeometry, this.lagoonBoatHullMaterial);
+		bow.rotation.z = -Math.PI / 2;
+		bow.position.set(1.95, 0.18, 0);
+		const cabin = new THREE.Mesh(
+			this.lagoonBoatCabinGeometry,
+			this.lagoonBoatCabinMaterial
+		);
+		cabin.position.set(-0.2, 0.58, 0);
+		boat.add(hull, bow, cabin);
+		if (travelsAlongZ)
+		{
+			boat.rotation.y = -Math.PI / 2;
+		}
+		root.add(boat);
+
+		const chunkX = Number(root.userData.chunkX) || 0;
+		const chunkZ = Number(root.userData.chunkZ) || 0;
+		const lateralOffset = ((chunkX + chunkZ) % 2 === 0 ? 1 : -1) *
+			Math.min(18, crossSection * 0.27);
+		this.lagoonBoats.push({
+			chunkKey: chunkX + ',' + chunkZ,
+			mesh: boat,
+			centerX,
+			centerZ,
+			travelLength: Math.max(24, (travelsAlongZ ? depth : width) - 18),
+			lateralOffset,
+			progress: Math.abs(chunkX * 13 + chunkZ * 7) % 100 / 100,
+			travelsAlongZ
+		});
 	}
 
 	private addHighwayOverpass(root: THREE.Group, chunk: ChunkCoordinates, roads: RoadSegment[]): void
@@ -2564,15 +2685,15 @@ export class RealLagosChunkBuilder implements IUpdatable
 					geometry.dispose();
 				});
 				batch.computeBoundingSphere();
-				const mesh = new THREE.Mesh(batch, [ultraMaterial, this.concrete]);
+				const mesh = new THREE.Mesh(batch, [ultraMaterial, this.buildingBatchConcrete]);
 				mesh.castShadow = false;
 				mesh.receiveShadow = false;
 				root.add(mesh);
 				this.world.sky.csm.setupMaterial(ultraMaterial);
 				this.world.graphicsTierManager.registerTierMaterial(
 					mesh,
-					[this.devBuildingMaterials[variant], this.devConcrete],
-					[ultraMaterial, this.concrete]
+					[this.devBuildingMaterials[variant], this.devBuildingBatchConcrete],
+					[ultraMaterial, this.buildingBatchConcrete]
 				);
 			});
 		});

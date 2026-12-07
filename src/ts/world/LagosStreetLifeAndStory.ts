@@ -2,11 +2,14 @@ import * as THREE from 'three';
 import { Character } from '../characters/Character';
 import { IUpdatable } from '../interfaces/IUpdatable';
 import { GlobalLifeSystem } from '../lagos/GlobalLifeSystem';
+import { NigerianNeedsSystem } from '../lagos/simulation/NigerianNeedsSystem';
+import { SmartObject } from '../lagos/simulation/SmartObject';
 import { createProceduralHuman } from '../lagos/ProceduralHuman';
 import { LagosRadarContact } from './LagosHUD';
+import { Vehicle } from '../vehicles/Vehicle';
 import { World } from './World';
 
-type StreetActivityKind = 'barber' | 'shop' | 'breakdown' | 'fight' | 'club';
+type StreetActivityKind = 'barber' | 'shop' | 'breakdown' | 'fight' | 'club' | 'fuel_station';
 
 interface StreetActivity
 {
@@ -17,12 +20,127 @@ interface StreetActivity
 	prompt: string;
 }
 
+interface StreetFoodItem
+{
+	id: string;
+	name: string;
+	cost: number;
+	hungerRestore: number;
+	energyRestore: number;
+	moodRestore: number;
+	healthRestore: number;
+}
+
+const streetFoodItems: StreetFoodItem[] = [
+	{
+		id: 'soaked_garri',
+		name: 'Soaked garri & groundnuts',
+		cost: 150,
+		hungerRestore: 22,
+		energyRestore: 0,
+		moodRestore: 0,
+		healthRestore: 0
+	},
+	{
+		id: 'bread_beans',
+		name: 'Bread & beans',
+		cost: 350,
+		hungerRestore: 28,
+		energyRestore: 0,
+		moodRestore: 0,
+		healthRestore: 0
+	},
+	{
+		id: 'akara_agege_bread',
+		name: 'Akara & Agege bread',
+		cost: 400,
+		hungerRestore: 34,
+		energyRestore: 3,
+		moodRestore: 5,
+		healthRestore: 1
+	},
+	{
+		id: 'moi_moi_beans',
+		name: 'Moi-Moi & beans',
+		cost: 500,
+		hungerRestore: 42,
+		energyRestore: 4,
+		moodRestore: 5,
+		healthRestore: 2
+	},
+	{
+		id: 'suya',
+		name: 'Suya wrap',
+		cost: 650,
+		hungerRestore: 34,
+		energyRestore: 0,
+		moodRestore: 0,
+		healthRestore: 0
+	},
+	{
+		id: 'jollof',
+		name: 'Jollof rice',
+		cost: 800,
+		hungerRestore: 46,
+		energyRestore: 0,
+		moodRestore: 0,
+		healthRestore: 0
+	},
+	{
+		id: 'market_groceries',
+		name: 'Market groceries',
+		cost: 1500,
+		hungerRestore: 55,
+		energyRestore: 0,
+		moodRestore: 0,
+		healthRestore: 0
+	},
+	{
+		id: 'energy_drink',
+		name: 'Black Stallion Energy Drink · NEW KING IN TOWN!',
+		cost: 450,
+		hungerRestore: 0,
+		energyRestore: 28,
+		moodRestore: 0,
+		healthRestore: 0
+	},
+	{
+		id: 'pure_water',
+		name: 'Cold pure water sachet',
+		cost: 100,
+		hungerRestore: 0,
+		energyRestore: 2,
+		moodRestore: 1,
+		healthRestore: 0
+	},
+	{
+		id: 'sausage_citrus_soda',
+		name: 'Sausage roll & cold citrus soda',
+		cost: 350,
+		hungerRestore: 12,
+		energyRestore: 3,
+		moodRestore: 2,
+		healthRestore: 0
+	},
+	{
+		id: 'plantain_chips',
+		name: 'Plantain chips',
+		cost: 250,
+		hungerRestore: 8,
+		energyRestore: 0,
+		moodRestore: 2,
+		healthRestore: 0
+	}
+];
+
 export class LagosStreetLifeAndStory implements IUpdatable
 {
 	public updateOrder: number = 12;
 
 	private world: World;
 	private life: GlobalLifeSystem;
+	private needsSystem: NigerianNeedsSystem;
+	private foodSmartObject: SmartObject;
 	private notify: (message: string) => void;
 	private activities: StreetActivity[] = [];
 	private openingPanel: HTMLDivElement;
@@ -42,6 +160,9 @@ export class LagosStreetLifeAndStory implements IUpdatable
 	private time: number = 0;
 	private activeClubExit: THREE.Vector3;
 	private foodPanel: HTMLDivElement;
+	private fuelPanel: HTMLDivElement;
+	private fuelQueue: THREE.Group;
+	private fuelShortage: boolean = false;
 
 	constructor(
 		world: World,
@@ -51,6 +172,25 @@ export class LagosStreetLifeAndStory implements IUpdatable
 	{
 		this.world = world;
 		this.life = life;
+		this.needsSystem = new NigerianNeedsSystem(life);
+		this.foodSmartObject = new SmartObject(
+			'roadside_food_menu',
+			2.5,
+			streetFoodItems.map((meal) => ({
+				id: meal.id,
+				prompt: 'Buy ' + meal.name,
+				animationKey: 'eat_at_stall',
+				durationSeconds: 3,
+				cooldownSeconds: 0,
+				effects: {
+					cashflowNgn: -meal.cost,
+					hunger: meal.hungerRestore,
+					energy: meal.energyRestore,
+					mood: meal.moodRestore,
+					health: meal.healthRestore
+				}
+			}))
+		);
 		this.notify = notify;
 		this.createSharedMaterials();
 		this.createBarberStall();
@@ -58,6 +198,11 @@ export class LagosStreetLifeAndStory implements IUpdatable
 		this.createBreakdown();
 		this.createStreetArgument();
 		this.createNightclubs();
+		if (world.district === 'oshodi' || world.district === 'maryland' ||
+			world.district === 'surulere')
+		{
+			this.createFuelStation();
+		}
 		this.openingPanel = this.createOpeningPanel();
 		this.openingPanel.style.display = 'none';
 		document.addEventListener('keydown', (event) => this.onKeyDown(event), false);
@@ -67,6 +212,7 @@ export class LagosStreetLifeAndStory implements IUpdatable
 	public update(timeStep: number, unscaledTimeStep: number): void
 	{
 		this.time += unscaledTimeStep;
+		this.updateFuelScarcity();
 		if (this.openingActive && !this.openingStarted)
 		{
 			const receiver = this.world.inputManager.inputReceiver;
@@ -105,7 +251,8 @@ export class LagosStreetLifeAndStory implements IUpdatable
 		else
 		{
 			this.world.lagosGameplayManager.setInteractionPrompt(
-				nearest === undefined ? '' : nearest.prompt,
+				nearest === undefined ? '' :
+					nearest.kind === 'fuel_station' ? this.getFuelStationPrompt() : nearest.prompt,
 				'street'
 			);
 		}
@@ -127,7 +274,8 @@ export class LagosStreetLifeAndStory implements IUpdatable
 
 	public isModalOpen(): boolean
 	{
-		return this.foodPanel !== undefined && this.foodPanel.style.display !== 'none';
+		return (this.foodPanel !== undefined && this.foodPanel.style.display !== 'none') ||
+			(this.fuelPanel !== undefined && this.fuelPanel.style.display !== 'none');
 	}
 
 	public openNearbyFoodMenu(): void
@@ -154,6 +302,8 @@ export class LagosStreetLifeAndStory implements IUpdatable
 			wood: 0x795335,
 			woodLight: 0xa57948,
 			metal: 0x3e4548,
+			fuelYellow: 0xd5ad13,
+			fuelRed: 0xa54035,
 			orange: 0xe87528,
 			cream: 0xe1d2b2,
 			red: 0xb83f34,
@@ -205,7 +355,7 @@ export class LagosStreetLifeAndStory implements IUpdatable
 			'shop',
 			57,
 			58,
-			'[E] Buy street food · bread & beans / suya / jollof'
+			'[E] Buy roadside food & snacks · from the car window'
 		);
 		this.addShopProps(first);
 		this.addPerson(first, 'Shopkeeper_Mainland_01', 'Shopkeeper', 1.5, 0, 0.8);
@@ -214,10 +364,149 @@ export class LagosStreetLifeAndStory implements IUpdatable
 			'shop',
 			79,
 			59,
-			'[E] Buy street food · bread & beans / suya / jollof'
+			'[E] Buy roadside food & snacks · from the car window'
 		);
 		this.addShopProps(second);
 		this.addPerson(second, 'Shopkeeper_Mainland_02', 'Shopkeeper', 1.3, 0, 0.8);
+	}
+
+	private createFuelStation(): void
+	{
+		const root = this.createActivityRoot(
+			'Eko_Road_Fuel_Stop',
+			'fuel_station',
+			112,
+			67,
+			this.getFuelStationPrompt()
+		);
+		root.name = 'Eko_Road_Fuel_Stop_Fictional';
+		this.addBox(root, 'Fuel_Stop_Canopy', new THREE.Vector3(10, 0.32, 6),
+			new THREE.Vector3(0, 4.1, 0), 'fuelYellow');
+		this.addBox(root, 'Fuel_Stop_Canopy_Underside', new THREE.Vector3(9.6, 0.12, 5.7),
+			new THREE.Vector3(0, 3.86, 0), 'trim');
+		[-4.2, 4.2].forEach((x) =>
+		{
+			[-2.2, 2.2].forEach((z) =>
+				this.addBox(root, 'Fuel_Stop_Canopy_Pillar',
+					new THREE.Vector3(0.24, 3.8, 0.24),
+					new THREE.Vector3(x, 1.9, z), 'metal')
+			);
+		});
+		[-2.5, 2.5].forEach((x) =>
+		{
+			this.addBox(root, 'Fuel_Pump_Base', new THREE.Vector3(0.95, 1.25, 0.72),
+				new THREE.Vector3(x, 0.75, 0), 'fuelRed');
+			this.addBox(root, 'Fuel_Pump_Display', new THREE.Vector3(0.68, 0.28, 0.08),
+				new THREE.Vector3(x, 1.45, 0.38), 'glass');
+			this.addBox(root, 'Fuel_Pump_Hose', new THREE.Vector3(0.08, 0.9, 0.08),
+				new THREE.Vector3(x + 0.53, 0.93, 0.1), 'trim');
+		});
+		this.addFuelPriceBoard(root);
+		this.addFuelQueue(root);
+		this.addPerson(root, 'Eko_Road_Fuel_Attendant', 'Fuel Attendant', 3.4, 0, 1.1);
+	}
+
+	private addFuelPriceBoard(root: THREE.Group): void
+	{
+		const canvas = document.createElement('canvas');
+		canvas.width = 512;
+		canvas.height = 192;
+		const context = canvas.getContext('2d');
+		if (context === null)
+		{
+			throw new Error('Unable to create the fuel stop price board.');
+		}
+		context.fillStyle = '#17251e';
+		context.fillRect(0, 0, canvas.width, canvas.height);
+		context.fillStyle = '#f2c400';
+		context.fillRect(0, 0, canvas.width, 16);
+		context.fillStyle = '#f7f3e7';
+		context.textAlign = 'center';
+		context.font = 'bold 42px Arial';
+		context.fillText('EKO ROAD FUEL STOP', 256, 83);
+		context.fillStyle = '#f2c400';
+		context.font = 'bold 32px Arial';
+		context.fillText('PETROL  ·  JERRYCANS', 256, 143);
+		const texture = new THREE.CanvasTexture(canvas);
+		texture.minFilter = THREE.LinearFilter;
+		texture.magFilter = THREE.LinearFilter;
+		texture.generateMipmaps = false;
+		const board = new THREE.Mesh(
+			new THREE.PlaneGeometry(5.5, 2.1),
+			new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide })
+		);
+		board.name = 'Eko_Road_Fuel_Stop_Price_Board';
+		board.position.set(0, 3.25, 3.2);
+		root.add(board);
+	}
+
+	private addFuelQueue(root: THREE.Group): void
+	{
+		this.fuelQueue = new THREE.Group();
+		this.fuelQueue.name = 'Fuel_Scarcity_Queue';
+		const yellow = new THREE.MeshStandardMaterial({ color: 0xd7ae12, roughness: 0.9 });
+		const dark = this.sharedMaterials.metal;
+		[-7, -11, -15].forEach((z, index) =>
+		{
+			const vehicle = new THREE.Group();
+			vehicle.name = 'Fuel_Queue_Vehicle_' + index;
+			const body = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.72, 3.5), index === 1 ? yellow : dark);
+			body.position.y = 0.72;
+			vehicle.add(body);
+			const roof = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.45, 1.8),
+				new THREE.MeshStandardMaterial({ color: index === 1 ? 0x35312a : 0x466878, roughness: 0.55 }));
+			roof.position.set(0, 1.28, -0.15);
+			vehicle.add(roof);
+			[-1, 1].forEach((side) =>
+			{
+				[-1, 1].forEach((axle) =>
+				{
+					const wheel = new THREE.Mesh(
+						new THREE.CylinderGeometry(0.28, 0.28, 0.16, 8),
+						this.sharedMaterials.trim
+					);
+					wheel.position.set(side * 0.86, 0.3, axle * 1.1);
+					wheel.rotation.z = Math.PI / 2;
+					vehicle.add(wheel);
+				});
+			});
+			vehicle.position.set(index % 2 === 0 ? -1.6 : 1.6, 0, z);
+			this.fuelQueue.add(vehicle);
+		});
+		const jerrycan = this.addBox(
+			this.fuelQueue,
+			'Queue_Yellow_Jerrycan',
+			new THREE.Vector3(0.42, 0.68, 0.32),
+			new THREE.Vector3(-3.3, 0.35, -8),
+			'fuelYellow'
+		);
+		jerrycan.rotation.z = -0.12;
+		this.fuelQueue.visible = this.fuelShortage;
+		root.add(this.fuelQueue);
+	}
+
+	private updateFuelScarcity(): void
+	{
+		const shortage = this.time % 600 >= 360 && this.time % 600 < 480;
+		if (shortage === this.fuelShortage)
+		{
+			return;
+		}
+		this.fuelShortage = shortage;
+		if (this.fuelQueue !== undefined)
+		{
+			this.fuelQueue.visible = shortage;
+		}
+		this.notify(shortage ?
+			'Fuel is scarce on this route. Expect a queue and higher jerrycan prices.' :
+			'Fuel supply is moving again at the Eko Road stop.');
+	}
+
+	private getFuelStationPrompt(): string
+	{
+		const cost = this.fuelShortage ? 1000 : 650;
+		return '[E] Buy generator petrol jerrycan · ₦' + cost +
+			(this.fuelShortage ? ' · fuel queue' : '');
 	}
 
 	private addShopProps(root: THREE.Group): void
@@ -484,8 +773,19 @@ export class LagosStreetLifeAndStory implements IUpdatable
 		}
 		if (event.code === 'Escape' && this.isModalOpen())
 		{
-			this.foodPanel.style.display = 'none';
+			if (this.foodPanel !== undefined)
+			{
+				this.foodPanel.style.display = 'none';
+			}
+			if (this.fuelPanel !== undefined)
+			{
+				this.fuelPanel.style.display = 'none';
+			}
 			event.preventDefault();
+			return;
+		}
+		if (this.isModalOpen())
+		{
 			return;
 		}
 		if (this.openingActive && (event.code === 'Escape' || event.code === 'Space'))
@@ -517,6 +817,16 @@ export class LagosStreetLifeAndStory implements IUpdatable
 		if (event.code !== 'KeyE' && event.code !== 'KeyJ')
 		{
 			return;
+		}
+		const receiver = this.world.inputManager.inputReceiver;
+		if (receiver instanceof Vehicle)
+		{
+			const velocity = receiver.collision.velocity;
+			if (Math.sqrt(velocity.x * velocity.x + velocity.y * velocity.y +
+				velocity.z * velocity.z) > 0.5)
+			{
+				return;
+			}
 		}
 		const playerPosition = this.getPlayerPosition();
 		if (playerPosition === undefined)
@@ -593,6 +903,9 @@ export class LagosStreetLifeAndStory implements IUpdatable
 			case 'shop':
 				this.openFoodMenu();
 				break;
+			case 'fuel_station':
+				this.openFuelMenu();
+				break;
 			case 'breakdown':
 				this.life.rewardBreakdownRepair();
 				this.world.lagosGameplayManager.refreshIdentity();
@@ -641,19 +954,7 @@ export class LagosStreetLifeAndStory implements IUpdatable
 		heading.textContent = 'ROADSIDE KIOSK  /  FOOD & DRINKS';
 		heading.style.cssText = 'display:block;margin-bottom:12px;color:#f2d889;letter-spacing:.7px';
 		this.foodPanel.appendChild(heading);
-		[
-			{ name: 'Soaked garri & groundnuts', cost: 150, hungerRestore: 22, energyRestore: 0 },
-			{ name: 'Bread & beans', cost: 350, hungerRestore: 28, energyRestore: 0 },
-			{ name: 'Suya wrap', cost: 650, hungerRestore: 34, energyRestore: 0 },
-			{ name: 'Jollof rice', cost: 800, hungerRestore: 46, energyRestore: 0 },
-			{ name: 'Market groceries', cost: 1500, hungerRestore: 55, energyRestore: 0 },
-			{
-				name: 'Black Stallion Energy Drink · NEW KING IN TOWN!',
-				cost: 450,
-				hungerRestore: 0,
-				energyRestore: 28
-			}
-		].forEach((meal) =>
+		streetFoodItems.forEach((meal) =>
 		{
 			const button = document.createElement('button');
 			button.type = 'button';
@@ -664,23 +965,26 @@ export class LagosStreetLifeAndStory implements IUpdatable
 				'border-radius:8px;cursor:pointer';
 			button.addEventListener('click', () =>
 			{
-				const purchased = meal.energyRestore > 0 ?
-					this.life.spend(meal.cost) :
-					this.life.eatMeal(meal.cost, meal.hungerRestore);
-				if (!purchased)
+				const result = this.foodSmartObject.interact(
+					'player',
+					meal.id,
+					0,
+					this.time,
+					this.needsSystem
+				);
+				if (result.ok === false)
 				{
-					this.notify('You need ₦' + meal.cost.toLocaleString() + ' for ' + meal.name + '.');
+					this.notify(result.reason === 'needs_unavailable' ?
+						'You need ₦' + meal.cost.toLocaleString() + ' for ' + meal.name + '.' :
+						'Unable to buy ' + meal.name + ': ' +
+							result.reason.replace(/_/g, ' ') + '.');
 					return;
-				}
-				if (meal.energyRestore > 0)
-				{
-					this.life.energy = Math.min(100, this.life.energy + meal.energyRestore);
-					this.life.saveProgress();
 				}
 				this.foodPanel.style.display = 'none';
 				this.world.lagosGameplayManager.refreshIdentity();
-				this.notify(meal.name + ' bought · ' +
-					(meal.energyRestore > 0 ? 'Energy restored.' : 'Hunger restored.'));
+				this.notify(meal.name + ' bought · Hunger +' + meal.hungerRestore +
+					', Energy +' + meal.energyRestore + ', Mood +' + meal.moodRestore +
+					', Health +' + meal.healthRestore + '.');
 				if (meal.hungerRestore > 0)
 				{
 					this.world.lagosStoryController.onGameplayEvent('food_purchased');
@@ -700,6 +1004,68 @@ export class LagosStreetLifeAndStory implements IUpdatable
 		});
 		this.foodPanel.appendChild(close);
 		this.foodPanel.style.display = 'block';
+	}
+
+	private openFuelMenu(): void
+	{
+		if (this.fuelPanel === undefined)
+		{
+			this.fuelPanel = document.createElement('div');
+			this.fuelPanel.style.cssText =
+				'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:15000;' +
+				'width:min(380px,calc(100vw - 28px));padding:18px;box-sizing:border-box;' +
+				'color:#f5f0e8;background:linear-gradient(145deg,rgba(49,56,48,.98),rgba(17,21,21,.98));' +
+				'border:1px solid rgba(206,177,116,.72);border-radius:8px;' +
+				'box-shadow:0 20px 70px rgba(0,0,0,.62);font:13px/1.45 Arial,sans-serif';
+			document.body.appendChild(this.fuelPanel);
+		}
+		while (this.fuelPanel.firstChild !== null)
+		{
+			this.fuelPanel.removeChild(this.fuelPanel.firstChild);
+		}
+		const heading = document.createElement('strong');
+		heading.textContent = 'EKO ROAD FUEL STOP  /  FICTIONAL LOCAL BUSINESS';
+		heading.style.cssText = 'display:block;margin-bottom:12px;color:#f2d889;letter-spacing:.5px';
+		this.fuelPanel.appendChild(heading);
+		const cost = this.fuelShortage ? 1000 : 650;
+		const description = document.createElement('p');
+		description.textContent = this.fuelShortage ?
+			'Fuel scarcity is active; a short queue is forming and the jerrycan price is higher.' :
+			'Buy one petrol jerrycan for the safehouse generator. It supplies up to 3 minutes of runtime.';
+		this.fuelPanel.appendChild(description);
+		const buy = document.createElement('button');
+		buy.type = 'button';
+		buy.textContent = 'Buy generator petrol jerrycan  ·  ₦' + cost.toLocaleString();
+		buy.style.cssText =
+			'display:block;width:100%;margin:7px 0;padding:11px;text-align:left;color:#f5f0e8;' +
+			'background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.15);' +
+			'border-radius:8px;cursor:pointer';
+		buy.addEventListener('click', () =>
+		{
+			if (!this.world.constructionManager.buyGeneratorFuelFromStation(cost))
+			{
+				this.notify(this.life.generatorFuelSeconds >= 180 ?
+					'Your generator fuel reserve is already full.' :
+					'You need ₦' + cost.toLocaleString() + ' for a jerrycan.');
+				return;
+			}
+			this.fuelPanel.style.display = 'none';
+			this.world.lagosGameplayManager.refreshIdentity();
+			this.notify('Jerrycan purchased · safehouse generator reserve filled for up to 3 minutes.');
+		});
+		this.fuelPanel.appendChild(buy);
+		const close = document.createElement('button');
+		close.type = 'button';
+		close.textContent = 'Back to the street';
+		close.style.cssText =
+			'width:100%;margin-top:5px;padding:9px;color:#bdc8c4;background:transparent;' +
+			'border:1px solid rgba(255,255,255,.15);border-radius:8px;cursor:pointer';
+		close.addEventListener('click', () =>
+		{
+			this.fuelPanel.style.display = 'none';
+		});
+		this.fuelPanel.appendChild(close);
+		this.fuelPanel.style.display = 'block';
 	}
 
 	private findNearestActivity(position: THREE.Vector3): StreetActivity
@@ -723,7 +1089,7 @@ export class LagosStreetLifeAndStory implements IUpdatable
 	private getPlayerPosition(): THREE.Vector3
 	{
 		const receiver = this.world.inputManager.inputReceiver;
-		if (receiver instanceof Character)
+		if (receiver instanceof Character || receiver instanceof Vehicle)
 		{
 			return receiver.getWorldPosition(new THREE.Vector3());
 		}

@@ -138,6 +138,11 @@ export class GraphicsTierManager implements IUpdatable
 	private atmosphereMood: AtmosphereMood = 'golden_hour';
 	private dynamicShadowCasters: THREE.Object3D[] = [];
 	private shadowUpdateTimer: number = 0;
+	private autoQualityEnabled: boolean = false;
+	private autoQualityElapsed: number = 0;
+	private autoQualityFrameSeconds: number = 0;
+	private autoQualityFrameCount: number = 0;
+	private autoQualityCooldown: number = 0;
 
 	constructor(
 		renderer: THREE.WebGLRenderer,
@@ -166,6 +171,26 @@ export class GraphicsTierManager implements IUpdatable
 	}
 
 	public setTier(tier: GraphicsTier): void
+	{
+		this.autoQualityEnabled = false;
+		this.applyTier(tier);
+	}
+
+	public isAutoQualityEnabled(): boolean
+	{
+		return this.autoQualityEnabled;
+	}
+
+	public setAutoQualityEnabled(enabled: boolean): void
+	{
+		this.autoQualityEnabled = enabled;
+		this.autoQualityElapsed = 0;
+		this.autoQualityFrameSeconds = 0;
+		this.autoQualityFrameCount = 0;
+		this.autoQualityCooldown = 8;
+	}
+
+	private applyTier(tier: GraphicsTier): void
 	{
 		this.tier = tier;
 
@@ -211,9 +236,10 @@ export class GraphicsTierManager implements IUpdatable
 		this.tierListeners.slice().forEach((listener) => listener(tier));
 	}
 
-	public update(timeStep: number): void
+	public update(_timeStep: number, unscaledTimeStep: number): void
 	{
-		this.shadowUpdateTimer += timeStep;
+		this.updateAutoQuality(unscaledTimeStep);
+		this.shadowUpdateTimer += unscaledTimeStep;
 		if (this.shadowUpdateTimer < 0.25)
 		{
 			return;
@@ -236,6 +262,51 @@ export class GraphicsTierManager implements IUpdatable
 				}
 			});
 		});
+	}
+
+	private updateAutoQuality(unscaledTimeStep: number): void
+	{
+		if (!this.autoQualityEnabled || document.visibilityState === 'hidden' ||
+			!Number.isFinite(unscaledTimeStep) || unscaledTimeStep <= 0)
+		{
+			return;
+		}
+
+		this.autoQualityCooldown = Math.max(0, this.autoQualityCooldown - unscaledTimeStep);
+		this.autoQualityElapsed += unscaledTimeStep;
+		this.autoQualityFrameSeconds += unscaledTimeStep;
+		this.autoQualityFrameCount++;
+		if (this.autoQualityElapsed < 5)
+		{
+			return;
+		}
+
+		const averageFrameSeconds = this.autoQualityFrameSeconds /
+			this.autoQualityFrameCount;
+		this.autoQualityElapsed = 0;
+		this.autoQualityFrameSeconds = 0;
+		this.autoQualityFrameCount = 0;
+		if (this.autoQualityCooldown > 0)
+		{
+			return;
+		}
+
+		const tiers: GraphicsTier[] = [
+			'Dev Mode',
+			'Balanced Mode',
+			'Ultra PBR Mode'
+		];
+		const currentIndex = tiers.indexOf(this.tier);
+		if (averageFrameSeconds > 1 / 30 && currentIndex > 0)
+		{
+			this.applyTier(tiers[currentIndex - 1]);
+			this.autoQualityCooldown = 12;
+		}
+		else if (averageFrameSeconds < 1 / 50 && currentIndex < tiers.length - 1)
+		{
+			this.applyTier(tiers[currentIndex + 1]);
+			this.autoQualityCooldown = 20;
+		}
 	}
 
 	public registerDynamicShadowCaster(root: THREE.Object3D): void

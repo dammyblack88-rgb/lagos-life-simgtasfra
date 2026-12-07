@@ -5,6 +5,7 @@ export interface ChunkCoordinates
 	x: number;
 	z: number;
 	key: string;
+	sectorId?: string;
 }
 
 export enum ChunkAssetPriority
@@ -120,7 +121,10 @@ export class SmartChunkQueue
 		}
 	}
 
-	public update(playerPosition: THREE.Vector3): void
+	public update(
+		playerPosition: THREE.Vector3,
+		getSectorAt?: (x: number, z: number) => string
+	): void
 	{
 		this.playerPosition.copy(playerPosition);
 		const centerX = Math.floor(playerPosition.x / this.chunkSize);
@@ -131,7 +135,14 @@ export class SmartChunkQueue
 		{
 			for (let z = centerZ - 1; z <= centerZ + 1; z++)
 			{
-				desiredChunks.push({ x, z, key: this.getKey(x, z) });
+				desiredChunks.push({
+					x,
+					z,
+					key: this.getKey(x, z),
+					sectorId: getSectorAt === undefined ?
+						undefined :
+						getSectorAt((x + 0.5) * this.chunkSize, (z + 0.5) * this.chunkSize)
+				});
 			}
 		}
 
@@ -173,6 +184,7 @@ export class SmartChunkQueue
 		root.position.set(chunk.x * this.chunkSize, 0, chunk.z * this.chunkSize);
 		root.userData.chunkX = chunk.x;
 		root.userData.chunkZ = chunk.z;
+		root.userData.lagosSectorId = chunk.sectorId;
 
 		const activeChunk: ActiveChunk = {
 			x: chunk.x,

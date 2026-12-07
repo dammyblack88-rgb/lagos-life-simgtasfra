@@ -1,6 +1,7 @@
 export interface NigerianNeedsOwner
 {
 	walletNgn: number;
+	health: number;
 	hunger: number;
 	energy: number;
 	fun: number;
@@ -25,6 +26,7 @@ export interface NigerianNeedEffects
 {
 	cashflowNgn?: number;
 	energy?: number;
+	health?: number;
 	hunger?: number;
 	mood?: number;
 	nepaStress?: number;
@@ -86,7 +88,7 @@ export class NigerianNeedsSystem
 
 		const trafficRate = environment.inTrafficJam ? -7 : 1.5;
 		const powerRate = environment.gridPowerAvailable || environment.generatorRunning ?
-			-3 : 5;
+			-0.5 : 1;
 
 		this.trafficPatience = clamp(
 			this.trafficPatience + trafficRate * elapsedSeconds,
@@ -127,6 +129,10 @@ export class NigerianNeedsSystem
 		{
 			this.owner.energy = clamp(this.owner.energy + effects.energy, 0, 100);
 		}
+		if (effects.health !== undefined)
+		{
+			this.owner.health = clamp(this.owner.health + effects.health, 0, 100);
+		}
 		if (effects.mood !== undefined)
 		{
 			this.owner.fun = clamp(this.owner.fun + effects.mood, 0, 100);
@@ -165,6 +171,7 @@ export class NigerianNeedsSystem
 		const values = [
 			effects.cashflowNgn,
 			effects.energy,
+			effects.health,
 			effects.hunger,
 			effects.mood,
 			effects.nepaStress,

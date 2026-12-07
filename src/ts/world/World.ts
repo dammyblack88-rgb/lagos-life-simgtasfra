@@ -40,6 +40,7 @@ import { AdCampaignManager } from './AdCampaignManager';
 import { LagosStoryController } from './LagosStoryController';
 import { LagosGLBLoader } from './LagosGLBLoader';
 import { LagosDistrict, LagosOSMData, RealLagosChunkBuilder } from '../lagos/RealLagosChunkBuilder';
+import { LagosSectorId, LagosSectorStreamingManager } from '../lagos/LagosSectorStreamingManager';
 import { CityRegionManifest, GlobalIdentityOptions, GlobalLifeSystem } from '../lagos/GlobalLifeSystem';
 import { ConstructionManager } from './ConstructionManager';
 import { LagosSmartphone } from './LagosSmartphone';
@@ -110,6 +111,7 @@ export class World
 	public lagosTrafficManager: LagosTrafficManager;
 	public lagosPedestrianManager: LagosPedestrianManager;
 	public district: LagosDistrict;
+	public activeLagosSector?: LagosSectorId;
 	public lagosSystemsEnabled: boolean = true;
 	public physicsWorld: CANNON.World;
 	public parallelPairs: any[];
@@ -136,6 +138,7 @@ export class World
 	public updatables: IUpdatable[] = [];
 
 	private lastScenarioID: string;
+	private lagosSectorStreamingManager: LagosSectorStreamingManager;
 	private groundRayStart: CANNON.Vec3 = new CANNON.Vec3();
 	private groundRayEnd: CANNON.Vec3 = new CANNON.Vec3();
 	private groundRayOptions: any = {
@@ -275,6 +278,7 @@ export class World
 		this.params.Sun_Elevation = this.sky.phi;
 		this.params.Sun_Rotation = this.sky.theta;
 		this.lagosGLBLoader = new LagosGLBLoader(this.smartChunkQueue);
+		this.lagosSectorStreamingManager = new LagosSectorStreamingManager(this.district);
 		this.globalLifeSystem = options.cityRegionManifest === undefined ?
 			undefined :
 			new GlobalLifeSystem(options.cityRegionManifest, options.globalIdentity);
@@ -443,6 +447,10 @@ export class World
 				{
 					getGraphicsTier: () => this.graphicsTierManager.tier,
 					setGraphicsTier: (tier) => this.graphicsTierManager.setTier(tier),
+					isAutoQualityEnabled: () =>
+						this.graphicsTierManager.isAutoQualityEnabled(),
+					setAutoQualityEnabled: (enabled) =>
+						this.graphicsTierManager.setAutoQualityEnabled(enabled),
 					getAtmosphereMood: () => this.graphicsTierManager.getAtmosphereMood(),
 					setAtmosphereMood: (mood) =>
 						this.graphicsTierManager.setAtmosphereMood(mood),
@@ -545,14 +553,35 @@ export class World
 			entity.update(timeStep, unscaledTimeStep);
 		});
 
-		let player: Character;
-		this.characters.forEach((character) =>
+		const controlledEntity = this.inputManager.inputReceiver;
+		if ((controlledEntity instanceof Character || controlledEntity instanceof Vehicle) &&
+			this.lagosSystemsEnabled)
 		{
-			if (this.inputManager.inputReceiver === character) player = character;
-		});
-		if (player !== undefined && this.lagosSystemsEnabled)
-		{
-			this.smartChunkQueue.update(player.getWorldPosition(new THREE.Vector3()));
+			const playerPosition = controlledEntity.getWorldPosition(new THREE.Vector3());
+			const sectorId = this.lagosSectorStreamingManager.getSectorAt(
+				playerPosition.x,
+				playerPosition.z
+			);
+			if (sectorId !== this.activeLagosSector)
+			{
+				const previousSector = this.activeLagosSector;
+				this.activeLagosSector = sectorId;
+				if (previousSector !== undefined &&
+					this.district === 'third_mainland_bridge')
+				{
+					this.lagosGameplayManager.notify(
+						'Crossed from ' +
+						(previousSector === 'lagos-mainland' ? 'Lagos Mainland' : 'Lagos Island') +
+						' to ' +
+						(sectorId === 'lagos-mainland' ? 'Lagos Mainland' : 'Lagos Island') +
+						' via Third Mainland Bridge.'
+					);
+				}
+			}
+			this.smartChunkQueue.update(
+				playerPosition,
+				this.lagosSectorStreamingManager.getSectorAt
+			);
 		}
 		this.params.Active_Chunks = this.smartChunkQueue.activeCount;
 		this.params.Queued_Chunks = this.smartChunkQueue.queuedCount;

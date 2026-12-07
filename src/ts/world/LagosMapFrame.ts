@@ -42,6 +42,59 @@ const districtCenters: { [district: string]: { latitude: number; longitude: numb
 	third_mainland_bridge: { latitude: 6.4955, longitude: 3.3985 }
 };
 
+function isMapFrameRecord(value: unknown): value is { [key: string]: unknown }
+{
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function convertMapRoadFeature(feature: unknown): LagosOSMData['elements'][number] | undefined
+{
+	if (!isMapFrameRecord(feature) || !isMapFrameRecord(feature.properties) ||
+		!isMapFrameRecord(feature.geometry) || feature.geometry.type !== 'LineString')
+	{
+		return undefined;
+	}
+
+	const properties = feature.properties;
+	const coordinates = feature.geometry.coordinates;
+	if (properties.element !== 'way' || typeof properties.id !== 'number' ||
+		!Number.isFinite(properties.id) || typeof properties.highway !== 'string' ||
+		!Array.isArray(coordinates))
+	{
+		return undefined;
+	}
+
+	const geometry = coordinates.filter((coordinate: unknown): coordinate is number[] =>
+		Array.isArray(coordinate) && coordinate.length >= 2 &&
+		typeof coordinate[0] === 'number' && Number.isFinite(coordinate[0]) &&
+		typeof coordinate[1] === 'number' && Number.isFinite(coordinate[1])
+	).map((coordinate: number[]) => ({
+		lat: coordinate[1],
+		lon: coordinate[0]
+	}));
+	if (geometry.length < 2)
+	{
+		return undefined;
+	}
+
+	const tags: { [key: string]: string } = {};
+	Object.keys(properties).forEach((key) =>
+	{
+		const value = properties[key];
+		if (typeof value === 'string' || typeof value === 'number')
+		{
+			tags[key] = String(value);
+		}
+	});
+
+	return {
+		type: 'way',
+		id: properties.id,
+		tags,
+		geometry
+	};
+}
+
 export class LagosMapFrame
 {
 	private actions: LagosMapFrameActions;
@@ -298,7 +351,7 @@ export class LagosMapFrame
 				}
 				throw error;
 			});
-		loadAt(0).then((data) =>
+		this.loadVerifiedMapPack(district).catch(() => loadAt(0)).then((data) =>
 		{
 			this.mapCache[district] = data;
 			if (this.active && this.loadingDistrict === district)
@@ -309,6 +362,76 @@ export class LagosMapFrame
 		{
 			console.error('Unable to load the ' + district + ' offline map.', error);
 			this.status.textContent = this.getDistrictName(district) + ' offline map is unavailable.';
+		});
+	}
+
+	private loadVerifiedMapPack(district: LagosDistrict): Promise<LagosOSMData>
+	{
+		return fetch('/map_packs/manifest.json').then((response) =>
+		{
+			if (!response.ok)
+			{
+				throw new Error('HTTP ' + response.status + ' loading the local OSM map manifest.');
+			}
+			return response.json();
+		}).then((value: unknown) =>
+		{
+			if (!isMapFrameRecord(value) || value.data_source !== 'osm_verified' ||
+				typeof value.attribution !== 'string' ||
+				value.attribution.indexOf('OpenStreetMap') === -1 ||
+				typeof value.license !== 'string' ||
+				value.license.indexOf('ODbL') === -1 ||
+				!isMapFrameRecord(value.districts) ||
+				!isMapFrameRecord(value.districts[district]))
+			{
+				throw new Error('The local map manifest is not verified OSM/ODbL data.');
+			}
+
+			const entry = value.districts[district] as { [key: string]: unknown };
+			const center = entry.center;
+			if (!isMapFrameRecord(center) ||
+				typeof center.latitude !== 'number' || !Number.isFinite(center.latitude) ||
+				typeof center.longitude !== 'number' || !Number.isFinite(center.longitude))
+			{
+				throw new Error('The local ' + district + ' OSM map pack has no valid center.');
+			}
+			const latitude = center.latitude;
+			const longitude = center.longitude;
+
+			const path = district === 'third_mainland_bridge' ?
+				'/map_packs/third_mainland_bridge.playable.geojson' :
+				'/map_packs/' + district + '.geojson';
+			return fetch(path).then((response) =>
+			{
+				if (!response.ok)
+				{
+					throw new Error('HTTP ' + response.status + ' loading ' + district + ' OSM GeoJSON.');
+				}
+				return response.json();
+			}).then((geoValue: unknown) =>
+			{
+				if (!isMapFrameRecord(geoValue) || geoValue.type !== 'FeatureCollection' ||
+					!Array.isArray(geoValue.features))
+				{
+					throw new Error('The local ' + district + ' OSM data is not a GeoJSON feature collection.');
+				}
+				const elements = geoValue.features.map(convertMapRoadFeature).filter((element) =>
+					element !== undefined
+				);
+				if (elements.length === 0)
+				{
+					throw new Error('The local ' + district + ' OSM pack contains no road geometry.');
+				}
+				return {
+					district,
+					center: {
+						latitude,
+						longitude
+					},
+					source: 'openstreetmap-map-packs',
+					elements
+				};
+			});
 		});
 	}
 

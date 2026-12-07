@@ -559,7 +559,10 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 			return undefined;
 		}
 		const playerPosition = player.getWorldPosition(new THREE.Vector3());
-		const position = new THREE.Vector3(playerPosition.x + 16, playerPosition.y, playerPosition.z);
+		const onThirdMainlandBridge = this.world.district === 'third_mainland_bridge';
+		const position = onThirdMainlandBridge ?
+			new THREE.Vector3(playerPosition.x, playerPosition.y, playerPosition.z + 16) :
+			new THREE.Vector3(playerPosition.x + 16, playerPosition.y, playerPosition.z);
 
 		const groundY = this.world.getGroundY(position.x, position.z, position.y + 3, 8);
 		if (groundY === undefined || groundY < -0.05)
@@ -600,7 +603,7 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 		bus.cameraTargetHeight = 2.2;
 		bus.setQuaternion(new THREE.Quaternion().setFromAxisAngle(
 			new THREE.Vector3(0, 1, 0),
-			Math.PI / 2
+			onThirdMainlandBridge ? 0 : Math.PI / 2
 		));
 
 		bus.spawnPoint = new THREE.Object3D();

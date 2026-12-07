@@ -3,6 +3,8 @@ import * as CANNON from 'cannon';
 import { Character } from '../characters/Character';
 import { IUpdatable } from '../interfaces/IUpdatable';
 import { GlobalFlight, GlobalLifeSystem } from '../lagos/GlobalLifeSystem';
+import { NigerianNeedsSystem } from '../lagos/simulation/NigerianNeedsSystem';
+import { SmartObject } from '../lagos/simulation/SmartObject';
 import { Car } from '../vehicles/Car';
 import { SmartphoneActions, SmartphonePlot } from './LagosSmartphone';
 import { World } from './World';
@@ -81,10 +83,17 @@ const stageNames = [
 
 export class ConstructionManager implements IUpdatable, SmartphoneActions
 {
+	private static readonly generatorFuelCanCostNgn: number = 500;
+	private static readonly generatorFuelCanSeconds: number = 180;
+	private static readonly gridPowerCycleSeconds: number = 240;
+	private static readonly gridPowerOutageSeconds: number = 120;
+
 	public updateOrder: number = 11;
 
 	private world: World;
 	private life: GlobalLifeSystem;
+	private needsSystem: NigerianNeedsSystem;
+	private safehouseMealSmartObject?: SmartObject;
 	private notify: (message: string) => void;
 	private enabled: boolean;
 	private plots: PlotState[] = [];
@@ -93,6 +102,7 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 	private elapsedSeconds: number = 0;
 	private prompt: string = '';
 	private lastPrompt: string = '';
+	private lastGridPowerAvailable?: boolean;
 	private buildingMaterials: { [key: string]: THREE.Material } = {};
 	private devBuildingMaterials: { [key: string]: THREE.Material } = {};
 	private yardRoot: THREE.Group;
@@ -104,6 +114,7 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 	private arrangePlot: PlotState;
 	private selectedFurniture: string = '';
 	private selectedFurnitureMesh: THREE.Group;
+	private generatorPlotId: string;
 	private onNaijaDeskAction: () => void = () => undefined;
 	private arrangePanel: HTMLDivElement;
 	private arrangeStatus: HTMLDivElement;
@@ -111,6 +122,7 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 	private arrangePlaced: HTMLDivElement;
 	private furnitureRotation: number = 0;
 	private maintenanceCycle: number = 0;
+	private generatorFuelSaveElapsed: number = 0;
 	private homeUpgradeLevels: SavedHomeUpgradeLevels = {};
 	private storedFurnitureByPlot: SavedHomeStorage = {};
 	private selectedFurnitureFromStorage: boolean = false;
@@ -143,6 +155,7 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 	{
 		this.world = world;
 		this.life = life;
+		this.needsSystem = new NigerianNeedsSystem(life);
 		this.notify = notify;
 		this.enabled = enabled;
 		this.homeUpgradeLevels = this.loadHomeUpgrades();
@@ -170,6 +183,13 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 	public update(timeStep: number, unscaledTimeStep: number): void
 	{
 		this.elapsedSeconds += timeStep;
+		this.updateGridPowerState();
+		this.updateGeneratorFuel(timeStep);
+		this.needsSystem.update(timeStep, {
+			generatorRunning: this.generatorOn,
+			gridPowerAvailable: this.isGridPowerAvailable(),
+			inTrafficJam: false
+		});
 		const currentMaintenanceCycle = Math.floor(this.elapsedSeconds / 1200);
 		if (currentMaintenanceCycle > this.maintenanceCycle)
 		{
@@ -371,6 +391,19 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 	public buyPermit(): boolean
 	{
 		return this.life.buyConstructionPermit();
+	}
+
+	public buyGeneratorFuelFromStation(costNgn: number): boolean
+	{
+		if (!Number.isFinite(costNgn) || costNgn <= 0 ||
+			this.life.generatorFuelSeconds >= ConstructionManager.generatorFuelCanSeconds ||
+			!this.life.spend(costNgn))
+		{
+			return false;
+		}
+		this.life.generatorFuelSeconds = ConstructionManager.generatorFuelCanSeconds;
+		this.life.saveProgress();
+		return true;
 	}
 
 	public getJobs(): Array<{ id: string; title: string; company: string; shift_pay_ngn: number; duration_seconds: number }>
@@ -1031,6 +1064,12 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 
 		if (plot.stage >= 4)
 		{
+			const gridLight = new THREE.PointLight(0xffdfaa, 0.3, 7);
+			gridLight.name = 'House_Grid_Window_Light';
+			gridLight.position.set(0, 2.2, 0);
+			gridLight.visible = this.isGridPowerAvailable() ||
+				(this.generatorOn && this.generatorPlotId === plot.id);
+			house.add(gridLight);
 			const generatorLight = new THREE.PointLight(0xffbf76, 0.65, 9);
 			generatorLight.name = 'House_Generator_Light';
 			generatorLight.position.set(-2.8, 2.5, 1.4);
@@ -1206,6 +1245,23 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 			1.15,
 			table.position.z,
 			'[E] Eat & drink · restore Hunger, Energy, Mood'
+		);
+		this.safehouseMealSmartObject = new SmartObject(
+			'safehouse_meal_table',
+			3,
+			[{
+				id: 'eat_and_drink',
+				prompt: '[E] Eat & drink · restore Hunger, Energy, Mood',
+				animationKey: 'safehouse_meal',
+				durationSeconds: 5.4,
+				cooldownSeconds: 0,
+				effects: {
+					health: 8,
+					hunger: 42,
+					energy: 18,
+					mood: 15
+				}
+			}]
 		);
 	}
 
@@ -1902,7 +1958,9 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 				{
 					nearest = {
 						action: child.userData.homeAction,
-						prompt: child.userData.prompt
+						prompt: child.userData.homeAction === 'generator' ?
+							this.getGeneratorPrompt(plot) :
+							child.userData.prompt
 					};
 					nearestDistance = distance;
 				}
@@ -1954,13 +2012,41 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 		else if (action === 'safehouse_meal')
 		{
 			const table = this.getSafehouseMealTable();
-			if (table === undefined ||
-				!this.world.lagosStoryController.playSafehouseMealCutscene(character, table))
+			if (table === undefined || this.safehouseMealSmartObject === undefined)
+			{
+				throw new Error('The safehouse meal Smart Object is not available.');
+			}
+			const tablePosition = table.getWorldPosition(new THREE.Vector3());
+			const playerPosition = character.getWorldPosition(new THREE.Vector3());
+			const distance = playerPosition.distanceTo(tablePosition);
+			const offers = this.safehouseMealSmartObject.getOffers(
+				'player',
+				distance,
+				this.elapsedSeconds
+			);
+			if (offers.length === 0)
+			{
+				this.notify('Move closer to the table to eat and drink.');
+				return;
+			}
+			if (!this.world.lagosStoryController.playSafehouseMealCutscene(character, table))
 			{
 				this.notify('Finish the current activity before eating at home.');
 				return;
 			}
-			this.life.eatSafehouseMeal();
+			const result = this.safehouseMealSmartObject.interact(
+				'player',
+				offers[0].id,
+				distance,
+				this.elapsedSeconds,
+				this.needsSystem
+			);
+			if (result.ok === false)
+			{
+				this.notify('The safehouse meal interaction could not be completed: ' +
+					result.reason.replace(/_/g, ' ') + '.');
+				return;
+			}
 			this.world.lagosGameplayManager.refreshIdentity();
 		}
 		else if (action === 'pool-table')
@@ -1970,16 +2056,151 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 		}
 		else if (action === 'generator')
 		{
-			this.generatorOn = !this.generatorOn;
-			const house = plot.root.getObjectByName('Construction_House');
-			const light = house === undefined ? undefined : house.getObjectByName('House_Generator_Light');
-			if (light !== undefined)
-			{
-				light.visible = this.generatorOn;
-			}
-			this.notify(this.generatorOn ? 'Backup generator on.' : 'Backup generator off.');
+			this.toggleGenerator(plot);
 		}
 		this.world.lagosGameplayManager.refreshIdentity();
+	}
+
+	private toggleGenerator(plot: PlotState): void
+	{
+		if (this.generatorOn)
+		{
+			if (this.generatorPlotId !== plot.id)
+			{
+				this.notify('Turn off the generator at its current home first.');
+				return;
+			}
+			this.setGeneratorRunning(false, plot);
+			this.life.saveProgress();
+			this.notify('Backup generator off.');
+			return;
+		}
+
+		if (this.life.generatorFuelSeconds <= 0)
+		{
+			if (!this.life.spend(ConstructionManager.generatorFuelCanCostNgn))
+			{
+				this.notify('Generator is empty. A 3-minute fuel refill costs ₦500.');
+				return;
+			}
+			this.life.generatorFuelSeconds = ConstructionManager.generatorFuelCanSeconds;
+		}
+
+		this.setGeneratorRunning(true, plot);
+		this.life.saveProgress();
+		this.notify(
+			'Backup generator on · ' +
+			Math.ceil(this.life.generatorFuelSeconds) + ' seconds of fuel.'
+		);
+	}
+
+	private updateGeneratorFuel(timeStep: number): void
+	{
+		if (!this.generatorOn || timeStep <= 0)
+		{
+			return;
+		}
+
+		this.life.generatorFuelSeconds = Math.max(
+			0,
+			this.life.generatorFuelSeconds - timeStep
+		);
+		this.generatorFuelSaveElapsed += timeStep;
+		if (this.generatorFuelSaveElapsed >= 10)
+		{
+			this.generatorFuelSaveElapsed %= 10;
+			this.life.saveProgress();
+		}
+
+		if (this.life.generatorFuelSeconds === 0)
+		{
+			this.setGeneratorRunning(false);
+			this.life.saveProgress();
+			this.notify('Generator stopped: fuel finished. Refill for ₦500.');
+		}
+	}
+
+	private setGeneratorRunning(running: boolean, plot?: PlotState): void
+	{
+		const activePlot = plot !== undefined ?
+			plot :
+			this.generatorPlotId === undefined ?
+				undefined :
+				this.getPlot(this.generatorPlotId);
+		this.generatorOn = running;
+		if (activePlot !== undefined)
+		{
+			const house = activePlot.root.getObjectByName('Construction_House');
+			const light = house === undefined ?
+				undefined :
+				house.getObjectByName('House_Generator_Light');
+			if (light !== undefined)
+			{
+				light.visible = running;
+			}
+			const gridLight = house === undefined ?
+				undefined :
+				house.getObjectByName('House_Grid_Window_Light');
+			if (gridLight !== undefined)
+			{
+				gridLight.visible = this.isGridPowerAvailable() || running;
+			}
+		}
+		this.generatorPlotId = running && activePlot !== undefined ? activePlot.id : undefined;
+	}
+
+	private updateGridPowerState(): void
+	{
+		const available = this.isGridPowerAvailable();
+		if (this.lastGridPowerAvailable === available)
+		{
+			return;
+		}
+		const previous = this.lastGridPowerAvailable;
+		this.lastGridPowerAvailable = available;
+		this.plots.forEach((plot) =>
+		{
+			const house = plot.root.getObjectByName('Construction_House');
+			const light = house === undefined ?
+				undefined :
+				house.getObjectByName('House_Grid_Window_Light');
+			if (light !== undefined)
+			{
+				light.visible = available ||
+					(this.generatorOn && this.generatorPlotId === plot.id);
+			}
+		});
+		if (previous === undefined)
+		{
+			return;
+		}
+		this.notify(available ?
+			'Up NEPA! Grid power is back; the home lights are on.' :
+			'NEPA took light. Use the home generator during the outage.');
+	}
+
+	private isGridPowerAvailable(): boolean
+	{
+		return this.elapsedSeconds % ConstructionManager.gridPowerCycleSeconds <
+			ConstructionManager.gridPowerCycleSeconds -
+			ConstructionManager.gridPowerOutageSeconds;
+	}
+
+	private getGeneratorPrompt(plot: PlotState): string
+	{
+		const fuelSeconds = Math.ceil(this.life.generatorFuelSeconds / 10) * 10;
+		const runningHere = this.generatorOn && this.generatorPlotId === plot.id;
+		const runningElsewhere = this.generatorOn && !runningHere;
+		const action = runningHere ?
+			'[E] Switch generator off · ' + fuelSeconds + 's fuel' :
+			runningElsewhere ?
+				'Generator running at another home · ' + fuelSeconds + 's fuel' :
+			fuelSeconds > 0 ?
+				'[E] Start generator · ' + fuelSeconds + 's fuel' :
+				'[E] Buy 3-minute fuel ₦500 & start';
+		const gridStatus = this.isGridPowerAvailable() ? 'grid on' : 'NEPA outage';
+		const stress = Math.round(this.needsSystem.getSnapshot().nepaStress / 10) * 10;
+		return action + ' · ' + gridStatus + ' · NEPA stress ' + stress + '%';
 	}
 
 	private applyOutfit(character: Character, outfit: string): void

@@ -85,7 +85,7 @@ const businessDefinitions: BusinessDefinition[] = [
 	{
 		id: 'danfo_transport_fleet',
 		name: 'Danfo Transport Fleet',
-		description: 'Yellow buses running fares along the installed OSM road graph.',
+		description: 'Yellow buses running fares and fictional local ad wraps along installed roads.',
 		acquisitionCostNgn: 250000,
 		upgradeCostNgn: 180000,
 		hireCostNgn: 16000,
@@ -290,7 +290,9 @@ export class EmpireManager implements IUpdatable
 		this.reconcileDanfoFleet();
 		this.life.awardLoyaltyMilestone('empire-level:' + id + ':1', 40);
 		this.save();
-		this.notify(definition.name + ' acquired. Staff the business to start hourly income.');
+		this.notify(definition.id === 'danfo_transport_fleet' ?
+			'Danfo fleet acquired. Fictional ad wraps now earn passive income; staffing adds fare revenue.' :
+			definition.name + ' acquired. Staff the business to start hourly income.');
 		return true;
 	}
 
@@ -476,17 +478,22 @@ export class EmpireManager implements IUpdatable
 		state: BusinessState
 	): number
 	{
-		if (!state.owned || state.staff === 0)
+		if (!state.owned)
 		{
 			return 0;
 		}
+		let income = 0;
 		let staffedCount = state.staff;
 		let levelMultiplier = 1 + (state.level - 1) * 0.3;
 		if (definition.id === 'danfo_transport_fleet')
 		{
 			staffedCount = Math.min(state.staff, state.level);
 		}
-		let income = staffedCount * definition.incomePerStaffPerHourNgn * levelMultiplier;
+		income += staffedCount * definition.incomePerStaffPerHourNgn * levelMultiplier;
+		if (definition.id === 'danfo_transport_fleet')
+		{
+			income += state.level * 2500;
+		}
 		if (definition.id === 'afrobeats_record_label')
 		{
 			income += this.releasedTrackIds.length * 3500;

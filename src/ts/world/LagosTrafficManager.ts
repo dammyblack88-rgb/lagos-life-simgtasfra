@@ -643,7 +643,7 @@ export class LagosTrafficManager implements IUpdatable
 		}
 		const vehicle = isDanfo ?
 			new DanfoBus(model, this.world.lagosGameplayManager) :
-			new Car(model);
+			new Car(model, policeTier > 0 ? 'commercial' : 'private');
 		const start = edge.coordinates[0];
 		const direction = edge.coordinates[1].clone().sub(start).setY(0).normalize();
 		const yaw = Math.atan2(direction.x, direction.z);

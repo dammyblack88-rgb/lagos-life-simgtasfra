@@ -57,6 +57,14 @@ it without replacing existing ONE WORLD gameplay or offline map systems.
   visuals, while procedural vehicle physics, collision, and seat markers stay
   in place. The loader also preserves GLTF animation clips and uses
   `SkeletonUtils` when cloning models with skinned meshes.
+- `src/ts/vehicles/NigerianLicensePlate.ts` creates front/rear 3D plate
+  assemblies with canvas-rendered state headers and unique registrations.
+  Private cars use blue lettering; Danfos and police vehicles use red. This is
+  original procedural lettering/geometry, not a photograph or flat sprite.
+- `src/ts/lagos/RealLagosChunkBuilder.ts` adds small, animated procedural boats
+  to the OSM-tagged Third Mainland Bridge lagoon-water chunks. Boat geometry
+  and materials are shared and persistent while their owning chunks are loaded;
+  the existing 3×3 chunk queue disposes them with distant bridge chunks.
 - `src/ts/world/GraphicsTierManager.ts` uses ACES filmic tone mapping with
   1.15 exposure for the default golden-hour mood. Dev Mode continues to disable
   real-time shadow maps and cap pixel ratio; the added facade details and signs
@@ -66,6 +74,12 @@ it without replacing existing ONE WORLD gameplay or offline map systems.
   the life state, and refreshes the existing identity/HUD.
 - `src/ts/world/LagosPauseMenu.ts` and `src/ts/world/World.ts` expose atmosphere
   selection in the existing pause-menu graphics/audio settings.
+- The pause menu can enable an optional adaptive graphics scaler. It samples
+  recent unscaled frame cadence, waits through warm-up/cooldown windows, then
+  moves one tier at a time: below 30 FPS it steps down and above 50 FPS it can
+  step up. Manual tier selection disables adaptation; Dev Mode remains the
+  startup default. This is a frame-cadence heuristic, not a GPU timer or a
+  guarantee of smooth performance on every device.
 
 ## Constraints and truthfulness
 
@@ -87,10 +101,15 @@ it without replacing existing ONE WORLD gameplay or offline map systems.
 - OSM coverage and building attributes vary. This visual pass does not make the
   map a complete or survey-accurate digital twin, and does not add paid APIs,
   subscriptions, network map requests, or asset dependencies.
+- The Third Mainland Bridge map pack is a bounded OSM corridor. The boats are
+  original low-poly set dressing; Eko Bridge, Carter Bridge, and complete
+  Mainland/Island neighborhood sectors still require verified map coverage.
 - Keep Dev Mode as the modest-hardware default. Ultra PBR is optional and costs
   more GPU memory and rendering time; no target-device FPS has been measured
-  for this change. Balanced and Ultra may still enable their existing shadow
-  maps; this pass adds no new real-time shadow casters.
+  for this change. The optional scaler uses browser frame cadence, not GPU
+  timing, and does not replace profiling on target hardware. Balanced and Ultra
+  may still enable their existing shadow maps; this pass adds no new real-time
+  shadow casters.
 
 ## Verification
 

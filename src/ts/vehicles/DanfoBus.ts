@@ -16,6 +16,8 @@ export class DanfoBus extends Car
 	public static readonly fare: number = 400;
 	public static readonly conductorStepName: string = 'Danfo_Conductor_Step';
 	public static readonly rearHitchName: string = 'Danfo_Rear_Hitch';
+	private static adCreativeIndex: number = 0;
+	private static weatheredPaintTexture: THREE.CanvasTexture;
 
 	private services: IDanfoBusServices;
 	private paidBench: VehicleSeat;
@@ -23,7 +25,7 @@ export class DanfoBus extends Car
 
 	constructor(gltf: any, services: IDanfoBusServices)
 	{
-		super(gltf);
+		super(gltf, 'commercial');
 		this.services = services;
 		this.groundedOriginOffset = 0.12;
 		this.thirdPersonCameraRadius = 5.5;
@@ -38,7 +40,12 @@ export class DanfoBus extends Car
 		const fallbackVisuals = new THREE.Group();
 		fallbackVisuals.name = 'Danfo_Procedural_Fallback';
 
-		const yellow = new THREE.MeshStandardMaterial({ color: 0xf2c400, roughness: 0.72 });
+		const yellow = new THREE.MeshStandardMaterial({
+			color: 0xffffff,
+			map: DanfoBus.getWeatheredPaintTexture(),
+			roughness: 0.91,
+			metalness: 0.02
+		});
 		const black = new THREE.MeshStandardMaterial({ color: 0x171717, roughness: 0.78 });
 		const glass = new THREE.MeshStandardMaterial({
 			color: 0x345563,
@@ -50,6 +57,9 @@ export class DanfoBus extends Car
 		const wood = new THREE.MeshStandardMaterial({ color: 0x8b542b, roughness: 0.92 });
 		const rubber = new THREE.MeshStandardMaterial({ color: 0x202020, roughness: 0.95 });
 		const metal = new THREE.MeshStandardMaterial({ color: 0x777777, metalness: 0.55, roughness: 0.42 });
+		const rust = new THREE.MeshStandardMaterial({ color: 0x70432e, roughness: 0.98 });
+		const primer = new THREE.MeshStandardMaterial({ color: 0x8b8980, roughness: 0.96 });
+		const dust = new THREE.MeshStandardMaterial({ color: 0x65594a, roughness: 1 });
 		const routeCanvas = document.createElement('canvas');
 		routeCanvas.width = 256;
 		routeCanvas.height = 64;
@@ -76,18 +86,73 @@ export class DanfoBus extends Car
 			side: THREE.DoubleSide,
 			toneMapped: false
 		});
+		const adCanvas = document.createElement('canvas');
+		adCanvas.width = 512;
+		adCanvas.height = 128;
+		const adContext = adCanvas.getContext('2d');
+		if (adContext === null)
+		{
+			throw new Error('Unable to create the Danfo advertising wrap texture.');
+		}
+		const adCreatives = [
+			{ headline: 'EKO STRONG CEMENT', subline: 'BUILD YOUR EKO HOME', background: '#173b2b' },
+			{ headline: 'EKO PULSE DATA', subline: 'STAY CONNECTED ON THE MOVE', background: '#17344b' },
+			{ headline: 'ISLAND LAUGH NIGHT', subline: 'ORIGINAL COMEDY · LAGOS', background: '#482a40' }
+		];
+		const adCreative = adCreatives[DanfoBus.adCreativeIndex % adCreatives.length];
+		DanfoBus.adCreativeIndex++;
+		adContext.fillStyle = adCreative.background;
+		adContext.fillRect(0, 0, adCanvas.width, adCanvas.height);
+		adContext.fillStyle = '#f2c400';
+		adContext.fillRect(0, 0, adCanvas.width, 13);
+		adContext.fillStyle = '#fff6dc';
+		adContext.font = 'bold 43px Arial';
+		adContext.textAlign = 'center';
+		adContext.textBaseline = 'middle';
+		adContext.fillText(adCreative.headline, adCanvas.width / 2, 73);
+		adContext.fillStyle = '#e8b94e';
+		adContext.font = 'bold 17px Arial';
+		adContext.fillText(adCreative.subline, adCanvas.width / 2, 105);
+		const adTexture = new THREE.CanvasTexture(adCanvas);
+		adTexture.minFilter = THREE.LinearFilter;
+		adTexture.magFilter = THREE.LinearFilter;
+		adTexture.generateMipmaps = false;
+		const adMaterial = new THREE.MeshBasicMaterial({
+			map: adTexture,
+			side: THREE.DoubleSide,
+			toneMapped: false
+		});
+		const adWraps = new THREE.Group();
+		adWraps.name = 'Danfo_Fictional_Advertising_Wraps';
+		const sideAd = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 0.48), adMaterial);
+		sideAd.name = 'Danfo_Side_Ad';
+		sideAd.position.set(-0.84, 1.38, -0.02);
+		sideAd.rotation.y = -Math.PI / 2;
+		adWraps.add(sideAd);
+		const oppositeSideAd = sideAd.clone();
+		oppositeSideAd.name = 'Danfo_Opposite_Side_Ad';
+		oppositeSideAd.position.x = 0.84;
+		oppositeSideAd.rotation.y = Math.PI / 2;
+		adWraps.add(oppositeSideAd);
+		const rearAd = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 0.34), adMaterial);
+		rearAd.name = 'Danfo_Rear_Window_Ad';
+		rearAd.position.set(0, 1.72, -2.09);
+		rearAd.rotation.y = Math.PI;
+		adWraps.add(rearAd);
+		scene.add(adWraps);
 
 		const addBox = (
 			name: string,
 			size: THREE.Vector3,
 			position: THREE.Vector3,
-			material: THREE.Material
+			material: THREE.Material,
+			parent: THREE.Group = fallbackVisuals
 		): THREE.Mesh =>
 		{
 			const mesh = new THREE.Mesh(new THREE.BoxGeometry(size.x, size.y, size.z), material);
 			mesh.name = name;
 			mesh.position.copy(position);
-			fallbackVisuals.add(mesh);
+			parent.add(mesh);
 			return mesh;
 		};
 
@@ -98,6 +163,82 @@ export class DanfoBus extends Car
 		addBox('Danfo_Left_Front_Panel', new THREE.Vector3(0.12, 0.98, 1.12), new THREE.Vector3(-0.77, 1.43, 1.48), yellow);
 		addBox('Danfo_Left_Rear_Panel', new THREE.Vector3(0.12, 0.98, 1.35), new THREE.Vector3(-0.77, 1.43, -1.42), yellow);
 		addBox('Danfo_Right_Panel', new THREE.Vector3(0.12, 0.98, 3.05), new THREE.Vector3(0.77, 1.43, 0), yellow);
+		[-1, 1].forEach((side) =>
+		{
+			const lowerSill = addBox(
+				'Danfo_Dusty_Lower_Sill_' + side,
+				new THREE.Vector3(0.035, 0.13, 3.7),
+				new THREE.Vector3(side * 0.84, 0.43, -0.02),
+				dust,
+				scene
+			);
+			lowerSill.rotation.z = side * 0.025;
+			[-1, 1].forEach((axle) =>
+			{
+				const wheelArch = new THREE.Mesh(
+					new THREE.TorusGeometry(0.31, 0.035, 6, 12, Math.PI),
+					rust
+				);
+				wheelArch.name = 'Danfo_Rusted_Wheel_Arch_' + side + '_' + axle;
+				wheelArch.position.set(side * 0.85, 0.46, axle * 1.45);
+				wheelArch.rotation.y = side * Math.PI / 2;
+				scene.add(wheelArch);
+			});
+			[-1, 1].forEach((axle) =>
+			{
+				const rustPatch = addBox(
+					'Danfo_Lower_Panel_Rust_' + side + '_' + axle,
+					new THREE.Vector3(0.026, 0.09, 0.24),
+					new THREE.Vector3(side * 0.85, 0.78, axle * 0.98),
+					rust,
+					scene
+				);
+				rustPatch.rotation.z = axle * 0.08;
+			});
+			const repairPatch = addBox(
+				'Danfo_Primer_Repair_Spot_' + side,
+				new THREE.Vector3(0.027, 0.08, 0.16),
+				new THREE.Vector3(side * 0.85, 0.82, side * 0.34),
+				primer,
+				scene
+			);
+			repairPatch.rotation.z = -side * 0.09;
+		});
+		const crookedMirrorArm = addBox(
+			'Danfo_Crooked_Mirror_Arm',
+			new THREE.Vector3(0.055, 0.045, 0.38),
+			new THREE.Vector3(-0.91, 1.88, 1.79),
+			metal,
+			scene
+		);
+		crookedMirrorArm.rotation.y = -0.18;
+		const crookedMirror = addBox(
+			'Danfo_Crooked_Side_Mirror',
+			new THREE.Vector3(0.12, 0.19, 0.24),
+			new THREE.Vector3(-0.97, 1.92, 1.95),
+			black,
+			scene
+		);
+		crookedMirror.rotation.z = -0.12;
+		[-0.58, 0.58].forEach((x) =>
+		{
+			addBox(
+				'Danfo_Roof_Rack_Rail',
+				new THREE.Vector3(0.06, 0.08, 3.35),
+				new THREE.Vector3(x, 1.98, 0),
+				metal,
+				scene
+			);
+		});
+		[-1.45, -0.72, 0, 0.72, 1.45].forEach((z) =>
+			addBox(
+				'Danfo_Roof_Rack_Crossbar',
+				new THREE.Vector3(1.2, 0.055, 0.06),
+				new THREE.Vector3(0, 1.98, z),
+				black,
+				scene
+			)
+		);
 
 		addBox('Danfo_Black_Belt', new THREE.Vector3(1.68, 0.15, 4.35), new THREE.Vector3(0, 1.03, 0), black);
 		addBox('Danfo_Left_Window', new THREE.Vector3(0.05, 0.58, 1.05), new THREE.Vector3(-0.83, 1.64, 1.48), glass);
@@ -153,6 +294,20 @@ export class DanfoBus extends Car
 		addBox('Danfo_Rear_Bumper', new THREE.Vector3(1.82, 0.16, 0.16), new THREE.Vector3(0, 0.5, -2.24), black);
 		addBox('Danfo_Rear_Bumper_Step', new THREE.Vector3(0.72, 0.12, 0.28), new THREE.Vector3(0, 0.38, -2.24), metal);
 		addBox('Danfo_Conductor_Footstep', new THREE.Vector3(0.24, 0.12, 0.64), new THREE.Vector3(-0.78, 0.38, 0.22), metal);
+		[-0.62, 0.62].forEach((x) =>
+			addBox(
+				'Danfo_Red_Taillight',
+				new THREE.Vector3(0.18, 0.22, 0.06),
+				new THREE.Vector3(x, 1.13, -2.22),
+				new THREE.MeshStandardMaterial({
+					color: 0x9b251f,
+					emissive: 0x4b0907,
+					emissiveIntensity: 0.28,
+					roughness: 0.55
+				}),
+				scene
+			)
+		);
 
 		for (let side = -1; side <= 1; side += 2)
 		{
@@ -200,6 +355,69 @@ export class DanfoBus extends Car
 
 		scene.add(visualScene === undefined ? fallbackVisuals : visualScene);
 		return { scene, animations: [] };
+	}
+
+	private static getWeatheredPaintTexture(): THREE.CanvasTexture
+	{
+		if (DanfoBus.weatheredPaintTexture !== undefined)
+		{
+			return DanfoBus.weatheredPaintTexture;
+		}
+
+		const canvas = document.createElement('canvas');
+		canvas.width = 512;
+		canvas.height = 512;
+		const context = canvas.getContext('2d');
+		if (context === null)
+		{
+			throw new Error('Unable to create the weathered Danfo paint texture.');
+		}
+		context.fillStyle = '#d6a900';
+		context.fillRect(0, 0, canvas.width, canvas.height);
+
+		let seed = 0x5eed123;
+		const random = (): number =>
+		{
+			seed = (seed * 1664525 + 1013904223) >>> 0;
+			return seed / 0x100000000;
+		};
+		for (let index = 0; index < 460; index++)
+		{
+			const radius = 0.5 + random() * 5;
+			context.fillStyle = index % 4 === 0 ?
+				'rgba(100, 55, 27, ' + (0.08 + random() * 0.2) + ')' :
+				'rgba(255, 222, 91, ' + (0.04 + random() * 0.12) + ')';
+			context.beginPath();
+			context.ellipse(
+				random() * canvas.width,
+				random() * canvas.height,
+				radius * 1.8,
+				radius,
+				random() * Math.PI,
+				0,
+				Math.PI * 2
+			);
+			context.fill();
+		}
+		for (let index = 0; index < 34; index++)
+		{
+			const x = random() * canvas.width;
+			const y = random() * canvas.height;
+			context.strokeStyle = index % 3 === 0 ? 'rgba(77, 48, 34, 0.65)' : 'rgba(255, 230, 154, 0.58)';
+			context.lineWidth = 0.8 + random() * 1.4;
+			context.beginPath();
+			context.moveTo(x, y);
+			context.lineTo(x + (random() - 0.5) * 32, y + (random() - 0.5) * 8);
+			context.stroke();
+		}
+
+		DanfoBus.weatheredPaintTexture = new THREE.CanvasTexture(canvas);
+		DanfoBus.weatheredPaintTexture.encoding = THREE.sRGBEncoding;
+		DanfoBus.weatheredPaintTexture.minFilter = THREE.LinearMipmapLinearFilter;
+		DanfoBus.weatheredPaintTexture.magFilter = THREE.LinearFilter;
+		DanfoBus.weatheredPaintTexture.generateMipmaps = true;
+		DanfoBus.weatheredPaintTexture.name = 'Weathered_Danfo_Yellow_Paint';
+		return DanfoBus.weatheredPaintTexture;
 	}
 
 	public inputReceiverInit(): void

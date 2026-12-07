@@ -31,6 +31,18 @@ interface CharacterManifest
 	characters: string[];
 }
 
+function isRecord(value: unknown): value is { [key: string]: unknown }
+{
+	return typeof value === 'object' && value !== null;
+}
+
+function isMapCenter(value: unknown): value is { latitude: number; longitude: number }
+{
+	return isRecord(value) &&
+		typeof value.latitude === 'number' && Number.isFinite(value.latitude) &&
+		typeof value.longitude === 'number' && Number.isFinite(value.longitude);
+}
+
 function isDistrict(value: string): value is LagosDistrict
 {
 	return value === 'oshodi' || value === 'maryland' || value === 'surulere' ||
@@ -108,12 +120,165 @@ function loadMapData(district: LagosDistrict): Promise<LagosOSMData>
 				throw error;
 			});
 
-	return loadAt(0)
+	const loadPrimaryMap = loadPackGeoJSON(district).catch(() => loadAt(0));
+
+	return loadPrimaryMap
 		.catch((error: Error) =>
 		{
-			console.warn('Using procedural Lagos geometry because no saved map pack could be loaded.', error);
+			console.warn(
+				'Using procedural Lagos geometry because no saved OSM map pack could be loaded.',
+				error
+			);
 			return undefined;
 		});
+}
+
+function loadPackGeoJSON(district: LagosDistrict): Promise<LagosOSMData>
+{
+	const fetchJSON = (path: string): Promise<unknown> =>
+		fetch(path).then((response) =>
+		{
+			if (!response.ok)
+			{
+				throw new Error('HTTP ' + response.status + ' while loading ' + path + '.');
+			}
+			return response.json();
+		});
+
+	return fetchJSON('/map_packs/manifest.json').then((manifest) =>
+	{
+		if (!isRecord(manifest) || manifest.data_source !== 'osm_verified' ||
+			typeof manifest.attribution !== 'string' ||
+			manifest.attribution.indexOf('OpenStreetMap') === -1 ||
+			typeof manifest.license !== 'string' ||
+			manifest.license.indexOf('ODbL') === -1 ||
+			!isRecord(manifest.districts) ||
+			!isRecord(manifest.districts[district]))
+		{
+			throw new Error('The local map-pack manifest is not verified OSM/ODbL data.');
+		}
+
+		const districtEntry = manifest.districts[district] as { [key: string]: unknown };
+		if (!isMapCenter(districtEntry.center))
+		{
+			throw new Error('The local ' + district + ' OSM pack has no valid center.');
+		}
+		const center = districtEntry.center;
+		const centerLatitude = center.latitude;
+		const centerLongitude = center.longitude;
+		const geoJSONPath = district === 'third_mainland_bridge' ?
+			'/map_packs/third_mainland_bridge.playable.geojson' :
+			'/map_packs/' + district + '.geojson';
+		return fetchJSON(geoJSONPath).then((geojson) =>
+		{
+			if (!isRecord(geojson) || geojson.type !== 'FeatureCollection' ||
+				!Array.isArray(geojson.features))
+			{
+				throw new Error('The local ' + district + ' OSM GeoJSON is not a feature collection.');
+			}
+
+			const elements = geojson.features.map((feature: unknown) =>
+				convertPackFeature(feature)
+			).filter((element) => element !== undefined);
+			if (!elements.some((element) =>
+				typeof element.tags?.highway === 'string' &&
+				Array.isArray(element.geometry) && element.geometry.length > 1
+			))
+			{
+				throw new Error('The local ' + district + ' OSM pack contains no road geometry.');
+			}
+
+			return {
+				district,
+				center: {
+					latitude: centerLatitude,
+					longitude: centerLongitude
+				},
+				source: 'openstreetmap-map-packs',
+				elements
+			};
+		});
+	});
+}
+
+function convertPackFeature(feature: unknown): LagosOSMData['elements'][number] | undefined
+{
+	if (!isRecord(feature) || !isRecord(feature.properties) ||
+		!isRecord(feature.geometry) || typeof feature.geometry.type !== 'string')
+	{
+		return undefined;
+	}
+
+	const properties = feature.properties;
+	const type = properties.element;
+	const id = properties.id;
+	if ((type !== 'node' && type !== 'way' && type !== 'relation') ||
+		typeof id !== 'number' || !Number.isFinite(id) || id <= 0)
+	{
+		return undefined;
+	}
+
+	const tags: { [key: string]: string } = {};
+	Object.keys(properties).forEach((key) =>
+	{
+		const value = properties[key];
+		if (key !== 'element' && key !== 'id' && key !== 'map_layer' &&
+			(typeof value === 'string' || typeof value === 'number'))
+		{
+			tags[key] = String(value);
+		}
+	});
+
+	const coordinatesToPoints = (coordinates: unknown): Array<{ lat: number; lon: number }> =>
+	{
+		if (!Array.isArray(coordinates))
+		{
+			return [];
+		}
+		return coordinates.filter((coordinate: unknown) =>
+		{
+			return Array.isArray(coordinate) && coordinate.length >= 2 &&
+				typeof coordinate[0] === 'number' && Number.isFinite(coordinate[0]) &&
+				typeof coordinate[1] === 'number' && Number.isFinite(coordinate[1]);
+		}).map((coordinate: number[]) => ({
+			lat: coordinate[1],
+			lon: coordinate[0]
+		}));
+	};
+
+	if (feature.geometry.type === 'Point')
+	{
+		const points = coordinatesToPoints(feature.geometry.coordinates);
+		return points.length === 0 ? undefined : {
+			type,
+			id,
+			tags,
+			lat: points[0].lat,
+			lon: points[0].lon
+		};
+	}
+
+	if (feature.geometry.type === 'LineString')
+	{
+		const geometry = coordinatesToPoints(feature.geometry.coordinates);
+		return geometry.length < 2 ? undefined : { type, id, tags, geometry };
+	}
+
+	if (feature.geometry.type === 'Polygon')
+	{
+		const rings = feature.geometry.coordinates;
+		const outerRing = Array.isArray(rings) ? rings[0] : undefined;
+		const geometry = coordinatesToPoints(outerRing);
+		return geometry.length < 3 ? undefined : {
+			type,
+			id,
+			tags,
+			...(type === 'relation' ?
+				{ members: [{ type: 'way', role: 'outer', geometry }] } :
+				{ geometry })
+		};
+	}
+	return undefined;
 }
 
 function loadRoadGraph(
@@ -127,8 +292,8 @@ function loadRoadGraph(
 	}
 
 	const paths = [
-		'/build/assets/map-data/' + district + '/road_graph.json',
-		'/map_packs/' + district + '.road_graph.json'
+		'/map_packs/' + district + '.road_graph.json',
+		'/build/assets/map-data/' + district + '/road_graph.json'
 	];
 	const loadAt = (index: number): Promise<LagosRoadGraph> =>
 		fetch(paths[index])
@@ -229,7 +394,75 @@ function createPlayerModel(): CharacterModel
 	};
 }
 
-function spawnPlayer(world: World, model: CharacterModel): void
+function getPlayerStart(district: LagosDistrict, mapData?: LagosOSMData): {
+	x: number;
+	y: number;
+	z: number;
+}
+{
+	if (district !== 'third_mainland_bridge' || mapData === undefined ||
+		mapData.center === undefined)
+	{
+		return { x: 64, y: LagosCharacter.standingHeight / 2, z: 64 };
+	}
+
+	const bridge = mapData.elements.filter((element) =>
+		element.type === 'way' &&
+		element.tags?.name === 'Third Mainland Bridge' &&
+		element.tags?.bridge === 'yes' &&
+		Array.isArray(element.geometry)
+	)[0];
+	if (bridge === undefined || !Array.isArray(bridge.geometry) ||
+		bridge.geometry.length < 2)
+	{
+		return { x: 64, y: LagosCharacter.standingHeight / 2, z: 64 };
+	}
+
+	const northPoint = bridge.geometry.reduce((north, point) =>
+		point.lat > north.lat ? point : north
+	);
+	const toWorld = (point: { lat: number; lon: number }): { x: number; z: number } =>
+	({
+		x: 64 + (point.lon - mapData.center.longitude) * 111320 *
+			Math.cos(mapData.center.latitude * Math.PI / 180),
+		z: 64 + (mapData.center.latitude - point.lat) * 111320
+	});
+	const endpoint = toWorld(northPoint);
+	let nextPoint: { lat: number; lon: number } | undefined;
+	let nearestDistanceSquared = Number.POSITIVE_INFINITY;
+	bridge.geometry.forEach((point) =>
+	{
+		const projected = toWorld(point);
+		const dx = projected.x - endpoint.x;
+		const dz = projected.z - endpoint.z;
+		const distanceSquared = dx * dx + dz * dz;
+		if (distanceSquared > 1 && distanceSquared < nearestDistanceSquared)
+		{
+			nextPoint = point;
+			nearestDistanceSquared = distanceSquared;
+		}
+	});
+	if (nextPoint === undefined)
+	{
+		return {
+			x: endpoint.x,
+			y: 8.25 + LagosCharacter.standingHeight / 2,
+			z: endpoint.z
+		};
+	}
+
+	const next = toWorld(nextPoint);
+	const directionX = next.x - endpoint.x;
+	const directionZ = next.z - endpoint.z;
+	const directionLength = Math.sqrt(directionX * directionX + directionZ * directionZ);
+	return {
+		x: endpoint.x + directionX / directionLength * 18,
+		y: 8.25 + LagosCharacter.standingHeight / 2,
+		z: endpoint.z + directionZ / directionLength * 18
+	};
+}
+
+function spawnPlayer(world: World, model: CharacterModel, mapData?: LagosOSMData): void
 {
 	const player = new LagosCharacter({
 		scene: model.scene,
@@ -237,7 +470,8 @@ function spawnPlayer(world: World, model: CharacterModel): void
 	});
 	player.name = 'Dare';
 	player.userData.archetype = 'Player';
-	player.setPosition(64, LagosCharacter.standingHeight / 2, 64);
+	const start = getPlayerStart(world.district, mapData);
+	player.setPosition(start.x, start.y, start.z);
 	world.graphicsTierManager.registerAdaptiveMaterials(player);
 	world.add(player);
 	player.takeControl();
@@ -276,7 +510,7 @@ export function bootLagos(options: BootLagosOptions = {}): Promise<World>
 						'Loaded ' + selected.district.charAt(0).toUpperCase() +
 						selected.district.slice(1) + ' with procedural human fallback.'
 					);
-					spawnPlayer(world, createPlayerModel());
+					spawnPlayer(world, createPlayerModel(), mapData);
 					resolve(world);
 				};
 
@@ -294,7 +528,7 @@ export function bootLagos(options: BootLagosOptions = {}): Promise<World>
 						spawnPlayer(world, {
 							scene: gltf.scene,
 							animations: gltf.animations
-						});
+						}, mapData);
 						resolve(world);
 					},
 					(error) =>

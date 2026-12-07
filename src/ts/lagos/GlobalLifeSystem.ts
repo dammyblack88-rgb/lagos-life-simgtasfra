@@ -117,6 +117,7 @@ export class GlobalLifeSystem
 	public fun: number = 36;
 	public health: number = 100;
 	public hygiene: number = 78;
+	public generatorFuelSeconds: number = 0;
 	public homeLabel: string;
 	public homeFurniture: string[];
 	public periodicAllowanceNgn: number;
@@ -599,7 +600,7 @@ export class GlobalLifeSystem
 	private saveLocalProgress(): void
 	{
 		const progress = {
-			version: 3,
+			version: 4,
 			countryId: this.country.id,
 			regionId: this.region.id,
 			lifePathId: this.lifePath.id,
@@ -609,6 +610,7 @@ export class GlobalLifeSystem
 			fun: this.fun,
 			health: this.health,
 			hygiene: this.hygiene,
+			generatorFuelSeconds: this.generatorFuelSeconds,
 			homeFurniture: this.homeFurniture,
 			completedRemoteTaskIds: this.completedRemoteTaskIds,
 			mobileDataMb: this.mobileDataMb,
@@ -708,6 +710,19 @@ export class GlobalLifeSystem
 		else if (progress.hygiene !== undefined)
 		{
 			console.warn('Saved Lagos life progress has an invalid "hygiene" value.');
+		}
+		if (typeof progress.generatorFuelSeconds === 'number' &&
+			Number.isFinite(progress.generatorFuelSeconds) &&
+			progress.generatorFuelSeconds >= 0)
+		{
+			this.generatorFuelSeconds = Math.min(
+				180,
+				Math.floor(progress.generatorFuelSeconds)
+			);
+		}
+		else if (progress.generatorFuelSeconds !== undefined)
+		{
+			console.warn('Saved Lagos life progress has an invalid "generatorFuelSeconds" value.');
 		}
 		if (Array.isArray(progress.homeFurniture) &&
 			progress.homeFurniture.every((item) => typeof item === 'string'))
