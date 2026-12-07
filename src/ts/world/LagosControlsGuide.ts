@@ -22,6 +22,7 @@ export class LagosControlsGuide
 		const panel = document.createElement('section');
 		panel.style.cssText =
 			'width:min(520px,100%);padding:22px;border:1px solid rgba(231,202,122,.35);' +
+			'max-height:calc(100vh - 32px);overflow-y:auto;box-sizing:border-box;' +
 			'border-radius:20px;background:linear-gradient(140deg,rgba(18,30,34,.97),rgba(7,12,16,.98));' +
 			'box-shadow:0 24px 70px rgba(0,0,0,.55)';
 		const heading = document.createElement('div');
@@ -31,9 +32,12 @@ export class LagosControlsGuide
 
 		const controls: Array<[string, string]> = [
 			['WASD', 'Move and steer'],
+			['SHIFT', 'Sprint while moving'],
+			['SPACE', 'Jump'],
 			['E', 'Interact / body-swap with a targeted resident'],
 			['F', 'Drive nearby vehicle'],
 			['G', 'Board a Danfo (fare applies)'],
+			['Q', 'Open the actions wheel (combat is not implemented)'],
 			['P', 'Open phone'],
 			['M', 'Open Lagos map / set GPS waypoint'],
 			['R', 'Hold while driving for radio wheel'],
