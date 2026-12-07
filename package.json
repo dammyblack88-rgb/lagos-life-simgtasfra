@@ -52,6 +52,7 @@
     "lodash": "^4.17.21",
     "sweetalert2": "^9.17.2",
     "three": "0.113.0",
-    "three-csm": "1.0.2"
+    "three-csm": "1.0.2",
+    "yuka": "0.7.8"
   }
 }

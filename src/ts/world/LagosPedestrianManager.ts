@@ -9,11 +9,19 @@ import {
 	createProceduralHuman,
 	withRequiredCharacterAnimations
 } from '../lagos/ProceduralHuman';
+import {
+	FollowPathBehavior,
+	Path as YukaPath,
+	SeparationBehavior,
+	Vector3 as YukaVector3,
+	Vehicle as YukaVehicle
+} from 'yuka';
 import { LagosRoadGraph, LagosRoadGraphEdge } from './LagosTrafficManager';
 import { World } from './World';
 
 const PEDESTRIAN_COUNT = 4;
 const WALKWAY_OFFSET = 4.5;
+const PEDESTRIAN_SEPARATION_RADIUS = 3;
 
 class StreetPanicReaction implements ICharacterAI
 {
@@ -61,15 +69,36 @@ class SidewalkWalker implements ICharacterAI
 {
 	public character: LagosCharacter;
 
-	private route: THREE.Vector3[];
-	private targetIndex: number = 1;
-	private direction: number = 1;
+	private steeringAgent: YukaVehicle;
+	private nearbyWalkers: SidewalkWalker[];
+	private direction: THREE.Vector3 = new THREE.Vector3();
 	private panicSeconds: number = 0;
 	private panicDirection: THREE.Vector3 = new THREE.Vector3();
 
-	constructor(route: THREE.Vector3[])
+	constructor(route: THREE.Vector3[], nearbyWalkers: SidewalkWalker[])
 	{
-		this.route = route;
+		this.nearbyWalkers = nearbyWalkers;
+		const path = new YukaPath();
+		route.forEach((point) =>
+		{
+			path.add(new YukaVector3(point.x, point.y + 1, point.z));
+		});
+		for (let index = route.length - 2; index > 0; index--)
+		{
+			const point = route[index];
+			path.add(new YukaVector3(point.x, point.y + 1, point.z));
+		}
+		path.loop = true;
+
+		this.steeringAgent = new YukaVehicle();
+		this.steeringAgent.position.set(route[0].x, route[0].y + 1, route[0].z);
+		this.steeringAgent.maxSpeed = 1.6;
+		this.steeringAgent.maxForce = 6;
+		this.steeringAgent.updateOrientation = false;
+		const separation = new SeparationBehavior();
+		separation.weight = 2;
+		this.steeringAgent.steering.add(separation);
+		this.steeringAgent.steering.add(new FollowPathBehavior(path, 1.2));
 	}
 
 	public update(timeStep: number): void
@@ -90,23 +119,38 @@ class SidewalkWalker implements ICharacterAI
 			return;
 		}
 
-		const target = this.route[this.targetIndex];
-		if (target === undefined)
+		this.steeringAgent.position.set(
+			this.character.position.x,
+			this.character.position.y,
+			this.character.position.z
+		);
+		this.steeringAgent.neighbors.length = 0;
+		const separationRadiusSquared =
+			PEDESTRIAN_SEPARATION_RADIUS * PEDESTRIAN_SEPARATION_RADIUS;
+		this.nearbyWalkers.forEach((walker) =>
 		{
-			return;
-		}
-		const offset = target.clone().sub(this.character.position).setY(0);
-		if (offset.length() < 1.2)
-		{
-			this.targetIndex += this.direction;
-			if (this.targetIndex >= this.route.length - 1 || this.targetIndex <= 0)
+			if (walker === this)
 			{
-				this.direction *= -1;
+				return;
 			}
-			return;
+			const otherPosition = walker.steeringAgent.position;
+			const x = this.steeringAgent.position.x - otherPosition.x;
+			const z = this.steeringAgent.position.z - otherPosition.z;
+			if (x * x + z * z <= separationRadiusSquared)
+			{
+				this.steeringAgent.neighbors.push(walker.steeringAgent);
+			}
+		});
+		this.steeringAgent.update(timeStep);
+		this.direction.set(
+			this.steeringAgent.velocity.x,
+			0,
+			this.steeringAgent.velocity.z
+		);
+		if (this.direction.lengthSq() > 0.001)
+		{
+			this.character.setViewVector(this.direction);
 		}
-
-		this.character.setViewVector(offset);
 		this.character.triggerAction('run', false);
 		this.character.triggerAction('up', true);
 	}
@@ -224,7 +268,7 @@ export class LagosPedestrianManager
 			const archetype = archetypes[index % archetypes.length];
 			character.userData.archetype = archetype;
 			character.setPosition(route[0].x, 1, route[0].z);
-			const walker = new SidewalkWalker(route);
+			const walker = new SidewalkWalker(route, this.walkers);
 			character.setBehaviour(walker);
 			this.walkers.push(walker);
 			this.world.graphicsTierManager.registerAdaptiveMaterials(character);
