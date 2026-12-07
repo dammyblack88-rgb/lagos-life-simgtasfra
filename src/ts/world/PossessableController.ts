@@ -85,6 +85,10 @@ export class PossessableController
 		}
 		if (active === this.primaryCharacter)
 		{
+			if (this.findTarget(active, 3.2) !== undefined)
+			{
+				return '[E/B] Body swap';
+			}
 			return this.findTarget(active) === undefined ? '' : '[E] Body swap';
 		}
 		return '[E] Return to Dare';
@@ -97,7 +101,8 @@ export class PossessableController
 
 	private onKeyDown(event: KeyboardEvent): void
 	{
-		if (event.code !== 'KeyE' || event.repeat || this.isTypingTarget(event.target))
+		if ((event.code !== 'KeyE' && event.code !== 'KeyB') ||
+			event.repeat || this.isTypingTarget(event.target))
 		{
 			return;
 		}
@@ -113,9 +118,14 @@ export class PossessableController
 		{
 			return;
 		}
+		if (event.code === 'KeyB' && active !== this.primaryCharacter)
+		{
+			return;
+		}
 
 		const target = active === this.primaryCharacter ?
-			this.findTarget(active) : this.primaryCharacter;
+			this.findTarget(active, event.code === 'KeyB' ? 3.2 : 16) :
+				this.primaryCharacter;
 
 		if (target === undefined)
 		{

@@ -10,7 +10,8 @@ it without replacing existing ONE WORLD gameplay or offline map systems.
   amber `FogExp2`, a warm `#ffdfa8` directional sun, and a cool `#87a8d0`
   hemisphere sky fill. It builds a local equirectangular sky/reflection source,
   converts it to a PMREM only for Ultra PBR, and adjusts ACES exposure,
-  district haze, sky lighting, and night lamps. Dev Mode keeps shadow maps off.
+  district haze, sky lighting, and night lamps. The Lagos launcher now starts
+  in Ultra PBR; Dev Mode remains available and keeps shadow maps off.
 - `src/ts/lagos/LagosSurfaceTextures.ts` generates weathered asphalt, concrete,
   facade, terracotta-roof, and corrugated-metal-roof textures. Road detail
   includes cracks, aggregate, stains, and tire-wear bands. Dev Mode stays at
@@ -61,6 +62,12 @@ it without replacing existing ONE WORLD gameplay or offline map systems.
   assemblies with canvas-rendered state headers and unique registrations.
   Private cars use blue lettering; Danfos and police vehicles use red. This is
   original procedural lettering/geometry, not a photograph or flat sprite.
+- `src/ts/vehicles/DanfoBus.ts` keeps the supplied Danfo GLBs and their UVs
+  intact, then adds cached weathered-yellow albedo, subtle normal, and
+  roughness maps to UV-mapped yellow paint materials at runtime. Existing
+  authored maps are preserved; models without a recognized yellow paint
+  material or UV channel keep their original material. Procedural fallback
+  paint uses the same detail maps.
 - `src/ts/lagos/RealLagosChunkBuilder.ts` adds small, animated procedural boats
   to the OSM-tagged Third Mainland Bridge lagoon-water chunks. Boat geometry
   and materials are shared and persistent while their owning chunks are loaded;
@@ -77,9 +84,9 @@ it without replacing existing ONE WORLD gameplay or offline map systems.
 - The pause menu can enable an optional adaptive graphics scaler. It samples
   recent unscaled frame cadence, waits through warm-up/cooldown windows, then
   moves one tier at a time: below 30 FPS it steps down and above 50 FPS it can
-  step up. Manual tier selection disables adaptation; Dev Mode remains the
-  startup default. This is a frame-cadence heuristic, not a GPU timer or a
-  guarantee of smooth performance on every device.
+  step up. Manual tier selection disables adaptation; Ultra PBR is the
+  launcher and world startup default. This is a frame-cadence heuristic, not a
+  GPU timer or a guarantee of smooth performance on every device.
 
 ## Constraints and truthfulness
 
@@ -104,12 +111,12 @@ it without replacing existing ONE WORLD gameplay or offline map systems.
 - The Third Mainland Bridge map pack is a bounded OSM corridor. The boats are
   original low-poly set dressing; Eko Bridge, Carter Bridge, and complete
   Mainland/Island neighborhood sectors still require verified map coverage.
-- Keep Dev Mode as the modest-hardware default. Ultra PBR is optional and costs
-  more GPU memory and rendering time; no target-device FPS has been measured
-  for this change. The optional scaler uses browser frame cadence, not GPU
-  timing, and does not replace profiling on target hardware. Balanced and Ultra
-  may still enable their existing shadow maps; this pass adds no new real-time
-  shadow casters.
+- Ultra PBR is now the startup default at the user's request. It costs more GPU
+  memory and rendering time; switch to Dev Mode in settings on modest hardware.
+  No target-device FPS has been measured for this change. The optional scaler
+  uses browser frame cadence, not GPU timing, and does not replace profiling on
+  target hardware. Balanced and Ultra may still enable their existing shadow
+  maps; this pass adds no new real-time shadow casters.
 
 ## Verification
 

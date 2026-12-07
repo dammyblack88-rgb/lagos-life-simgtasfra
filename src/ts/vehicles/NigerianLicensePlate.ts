@@ -54,7 +54,8 @@ export function attachNigerianLicensePlates(
 	const rearZ = bounds.min.z - 0.02;
 	const stateHeader = typeof scene.userData.plateState === 'string' ?
 		scene.userData.plateState : 'LAGOS';
-	const code = getRegistration(stateHeader);
+	const code = typeof scene.userData.plateNumber === 'string' ?
+		scene.userData.plateNumber : getRegistration(stateHeader);
 	const canvas = document.createElement('canvas');
 	canvas.width = 512;
 	canvas.height = 192;

@@ -299,7 +299,8 @@
 
 			const queryMode = search.get('mode');
 			modeSelect.value = queryMode === 'ultra' || queryMode === 'high' ?
-				'high' : queryMode === 'medium' ? 'medium' : 'low';
+				'high' : queryMode === 'medium' ? 'medium' :
+					queryMode === 'low' || queryMode === 'dev' ? 'low' : 'high';
 			worldSelect.value = search.get('world') || 'lagos';
 			form.addEventListener('submit', function (event) {
 				event.preventDefault();

@@ -21,7 +21,17 @@ const publicCharacterDirectory = path.join(
 const publicCharacters = fs.existsSync(publicCharacterDirectory) ?
 	fs.readdirSync(publicCharacterDirectory)
 		.filter((fileName) => /\.glb$/i.test(fileName))
-		.sort()
+		.sort((first, second) => {
+			const rank = (fileName) => {
+				const name = fileName.toLowerCase();
+				if (name.indexOf('player_') === 0) return 0;
+				if (name.indexOf('lagos_hawker') === 0) return 1;
+				if (name.indexOf('conductor') >= 0) return 2;
+				if (name.indexOf('ankara') >= 0) return 3;
+				return 4;
+			};
+			return rank(first) - rank(second) || first.localeCompare(second);
+		})
 		.map((fileName) => '/public/models/characters/' + encodeURIComponent(fileName)) :
 	[];
 characters.push.apply(characters, publicCharacters);
@@ -83,7 +93,8 @@ const localModelAssets = [];
 				tags.some((tag) => tag.indexOf('market') >= 0 || tag.indexOf('stall') >= 0) ? 'markets' :
 					tags.some((tag) => tag.indexOf('median') >= 0 || tag.indexOf('road') >= 0) ? 'roads' :
 						tags.some((tag) => tag.indexOf('building') >= 0 || tag.indexOf('bungalow') >= 0) ? 'buildings' :
-							tags.some((tag) => tag.indexOf('pole') >= 0 || tag.indexOf('streetlight') >= 0) ?
+							tags.some((tag) => tag.indexOf('pole') >= 0 ||
+								tag.indexOf('streetlight') >= 0 || tag === 'street') ?
 								'street_props' : 'props';
 			localModelAssets.push({
 				id: 'aaa_custom_models_' + group.folder + '_' + slug,
@@ -92,7 +103,7 @@ const localModelAssets = [];
 				url: '/public/models/' + group.folder + '/' + encodeURIComponent(fileName),
 				size_bytes: fs.statSync(path.join(directory, fileName)).size,
 				tags: tags.concat([category]),
-				preload: index < 4
+				preload: true
 			});
 		});
 });

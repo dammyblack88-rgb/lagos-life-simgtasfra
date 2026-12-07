@@ -22,6 +22,8 @@ export class DanfoBus extends Car
 	public static readonly rearHitchName: string = 'Danfo_Rear_Hitch';
 	private static adCreativeIndex: number = 0;
 	private static weatheredPaintTexture: THREE.CanvasTexture;
+	private static weatheredPaintNormalTexture: THREE.CanvasTexture;
+	private static weatheredPaintRoughnessTexture: THREE.CanvasTexture;
 
 	private services: IDanfoBusServices;
 	private paidBench: VehicleSeat;
@@ -47,8 +49,11 @@ export class DanfoBus extends Car
 		const yellow = new THREE.MeshStandardMaterial({
 			color: 0xffffff,
 			map: DanfoBus.getWeatheredPaintTexture(),
-			roughness: 0.91,
-			metalness: 0.02
+			normalMap: DanfoBus.getWeatheredPaintNormalTexture(),
+			normalScale: new THREE.Vector2(0.08, 0.08),
+			roughnessMap: DanfoBus.getWeatheredPaintRoughnessTexture(),
+			roughness: 0.9,
+			metalness: 0.025
 		});
 		const black = new THREE.MeshStandardMaterial({ color: 0x171717, roughness: 0.78 });
 		const glass = new THREE.MeshStandardMaterial({
@@ -376,6 +381,10 @@ export class DanfoBus extends Car
 		frontBumper.userData.liveryDetail = true;
 		grille.userData.liveryDetail = true;
 
+		if (visualScene !== undefined)
+		{
+			DanfoBus.reskinImportedPaint(visualScene);
+		}
 		scene.add(visualScene === undefined ? fallbackVisuals : visualScene);
 		return { scene, animations: [] };
 	}
@@ -441,6 +450,137 @@ export class DanfoBus extends Car
 		DanfoBus.weatheredPaintTexture.generateMipmaps = true;
 		DanfoBus.weatheredPaintTexture.name = 'Weathered_Danfo_Yellow_Paint';
 		return DanfoBus.weatheredPaintTexture;
+	}
+
+	private static getWeatheredPaintNormalTexture(): THREE.CanvasTexture
+	{
+		if (DanfoBus.weatheredPaintNormalTexture === undefined)
+		{
+			DanfoBus.weatheredPaintNormalTexture = DanfoBus.createPaintDetailTexture(true);
+			DanfoBus.weatheredPaintNormalTexture.name = 'Weathered_Danfo_Paint_Normal';
+		}
+		return DanfoBus.weatheredPaintNormalTexture;
+	}
+
+	private static getWeatheredPaintRoughnessTexture(): THREE.CanvasTexture
+	{
+		if (DanfoBus.weatheredPaintRoughnessTexture === undefined)
+		{
+			DanfoBus.weatheredPaintRoughnessTexture = DanfoBus.createPaintDetailTexture(false);
+			DanfoBus.weatheredPaintRoughnessTexture.name = 'Weathered_Danfo_Paint_Roughness';
+		}
+		return DanfoBus.weatheredPaintRoughnessTexture;
+	}
+
+	private static createPaintDetailTexture(normalMap: boolean): THREE.CanvasTexture
+	{
+		const size = 256;
+		const canvas = document.createElement('canvas');
+		canvas.width = size;
+		canvas.height = size;
+		const context = canvas.getContext('2d');
+		if (context === null)
+		{
+			throw new Error('Unable to create a Danfo PBR detail texture.');
+		}
+		const image = context.createImageData(size, size);
+		for (let y = 0; y < size; y++)
+		{
+			for (let x = 0; x < size; x++)
+			{
+				const value = (x * 73 + y * 151 + ((x * y) % 97)) % 31 - 15;
+				const scratch = (x * 17 + y * 11) % 227 === 0;
+				const index = (y * size + x) * 4;
+				if (normalMap)
+				{
+					const scratchDepth = scratch ? 10 : 0;
+					image.data[index] = 128 + value * 0.22 - scratchDepth;
+					image.data[index + 1] = 128 + value * 0.18;
+					image.data[index + 2] = 255;
+				}
+				else
+				{
+					const roughness = Math.max(0, Math.min(255, 222 + value + (scratch ? 22 : 0)));
+					image.data[index] = roughness;
+					image.data[index + 1] = roughness;
+					image.data[index + 2] = roughness;
+				}
+				image.data[index + 3] = 255;
+			}
+		}
+		context.putImageData(image, 0, 0);
+
+		const texture = new THREE.CanvasTexture(canvas);
+		texture.wrapS = THREE.RepeatWrapping;
+		texture.wrapT = THREE.RepeatWrapping;
+		texture.minFilter = THREE.LinearMipmapLinearFilter;
+		texture.magFilter = THREE.LinearFilter;
+		texture.generateMipmaps = true;
+		texture.anisotropy = 2;
+		return texture;
+	}
+
+	private static reskinImportedPaint(scene: THREE.Object3D): void
+	{
+		const reskinnedMaterials = new Map<
+			THREE.Material,
+			THREE.MeshStandardMaterial
+		>();
+		scene.traverse((object) =>
+		{
+			const mesh = object as THREE.Mesh;
+			if (!mesh.isMesh || !(mesh.geometry instanceof THREE.BufferGeometry) ||
+				mesh.geometry.attributes.uv === undefined)
+			{
+				return;
+			}
+			const applyPaintMaterial = (material: THREE.Material): THREE.Material =>
+			{
+				if (!(material instanceof THREE.MeshStandardMaterial) ||
+					!DanfoBus.isYellowPaintMaterial(material))
+				{
+					return material;
+				}
+				let reskinned = reskinnedMaterials.get(material);
+				if (reskinned === undefined)
+				{
+					reskinned = material.clone();
+					if (reskinned.map === null)
+					{
+						reskinned.map = DanfoBus.getWeatheredPaintTexture();
+						reskinned.color.set(0xffffff);
+					}
+					if (reskinned.normalMap === null)
+					{
+						reskinned.normalMap = DanfoBus.getWeatheredPaintNormalTexture();
+						reskinned.normalScale.set(0.08, 0.08);
+					}
+					if (reskinned.roughnessMap === null)
+					{
+						reskinned.roughnessMap = DanfoBus.getWeatheredPaintRoughnessTexture();
+					}
+					reskinned.roughness = Math.max(reskinned.roughness, 0.82);
+					reskinned.metalness = Math.min(reskinned.metalness, 0.05);
+					reskinned.needsUpdate = true;
+					reskinnedMaterials.set(material, reskinned);
+				}
+				return reskinned;
+			};
+			mesh.material = Array.isArray(mesh.material) ?
+				mesh.material.map(applyPaintMaterial) :
+				applyPaintMaterial(mesh.material);
+		});
+	}
+
+	private static isYellowPaintMaterial(material: THREE.MeshStandardMaterial): boolean
+	{
+		if (/(yellow|danfo.*paint|paint.*danfo|body.*paint|paint.*body)/i.test(material.name))
+		{
+			return true;
+		}
+		const color = material.color.getHSL({ h: 0, s: 0, l: 0 });
+		return color.h >= 0.09 && color.h <= 0.17 &&
+			color.s >= 0.5 && color.l >= 0.2 && color.l <= 0.68;
 	}
 
 	public inputReceiverInit(): void

@@ -18,7 +18,7 @@ export class MobileTouchControls
 		{ label: 'E · INTERACT', codes: ['KeyE'], pulse: true },
 		{ label: 'F · VEHICLE', codes: ['KeyF'], pulse: true },
 		{ label: 'P · PHONE', codes: ['KeyP'], pulse: true },
-		{ label: 'B · BUILD', codes: ['KeyB'], pulse: true }
+		{ label: 'B · SWAP / BUILD', codes: ['KeyB'], pulse: true }
 	];
 
 	constructor()

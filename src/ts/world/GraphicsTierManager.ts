@@ -121,7 +121,7 @@ interface TierMaterial
 export class GraphicsTierManager implements IUpdatable
 {
 	public updateOrder: number = 6;
-	public tier: GraphicsTier = 'Dev Mode';
+	public tier: GraphicsTier = 'Ultra PBR Mode';
 
 	private renderer: THREE.WebGLRenderer;
 	private scene: THREE.Scene;
@@ -167,7 +167,7 @@ export class GraphicsTierManager implements IUpdatable
 		this.streetlights.add(secondStreetlight);
 
 		this.scene.add(this.streetlights);
-		this.setTier('Dev Mode');
+		this.setTier('Ultra PBR Mode');
 	}
 
 	public setTier(tier: GraphicsTier): void

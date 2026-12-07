@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { LagosCharacter } from '../characters/LagosCharacter';
 import { Character } from '../characters/Character';
+import { RandomBehaviour } from '../characters/character_ai/RandomBehaviour';
 import { ICharacterAI } from '../interfaces/ICharacterAI';
 import { IUpdatable } from '../interfaces/IUpdatable';
 import {
@@ -20,7 +21,8 @@ type LagosEventType =
 	'airport_gate' |
 	'election_cycle' |
 	'life_crossroads' |
-	'daily_briefcase';
+	'daily_briefcase' |
+	'market_raid';
 
 interface LagosWorldEvent
 {
@@ -29,6 +31,8 @@ interface LagosWorldEvent
 	position: THREE.Vector3;
 	marker: THREE.Group;
 	target?: Character;
+	actors?: Character[];
+	raidObserved?: boolean;
 	phase: 'pickup' | 'chase' | 'investment' | 'decision';
 	remainingSeconds: number;
 }
@@ -72,6 +76,12 @@ export class DynamicEventDirector implements IUpdatable
 	private time: number = 0;
 	private crossroadsPanel?: HTMLDivElement;
 	private previousTimeScale: number = 1;
+	private nextStormSeconds: number = 90;
+	private stormRemainingSeconds: number = 0;
+	private rainRoot?: THREE.Group;
+	private rainLines?: THREE.LineSegments;
+	private rainPositions?: Float32Array;
+	private floodPatch?: THREE.Mesh;
 
 	constructor(world: World)
 	{
@@ -115,6 +125,7 @@ export class DynamicEventDirector implements IUpdatable
 			return;
 		}
 		this.time += unscaledTimeStep;
+		this.updateWeather(unscaledTimeStep);
 		if (this.world.timeScaleTarget <= 0.05 || this.world.lagosStoryController.isCutsceneActive())
 		{
 			return;
@@ -208,6 +219,18 @@ export class DynamicEventDirector implements IUpdatable
 				'Checkpoint spotted. Break line of sight or body-swap to shake the pursuit.'
 			);
 			this.completeActiveEvent();
+			return true;
+		}
+		if (active.type === 'market_raid')
+		{
+			if (!active.raidObserved)
+			{
+				active.raidObserved = true;
+				this.world.lagosPedestrianManager.panicNearby(active.position, 22);
+				this.world.lagosGameplayManager.notify(
+					'Task Force market raid underway · officers are searching the stalls as vendors scatter.'
+				);
+			}
 			return true;
 		}
 		if (active.type === 'airport_gate')
@@ -330,6 +353,10 @@ export class DynamicEventDirector implements IUpdatable
 		{
 			return '[E] Collect today’s landmark briefcase · +75 LP';
 		}
+		if (event.type === 'market_raid')
+		{
+			return '[E] Observe the Task Force market raid';
+		}
 		return '[E] Join the campaign meeting';
 	}
 
@@ -337,6 +364,10 @@ export class DynamicEventDirector implements IUpdatable
 	{
 		const chapter = this.world.lagosStoryController.getCurrentChapterNumber();
 		const choices: LagosEventType[] = ['bag_snatch', 'vip_pickup', 'life_crossroads'];
+		if (this.isMainlandDistrict())
+		{
+			choices.push('market_raid');
+		}
 		const life = this.world.globalLifeSystem;
 		if (life !== undefined && life.lastBriefcaseDate !== new Date().toISOString().slice(0, 10))
 		{
@@ -387,10 +418,179 @@ export class DynamicEventDirector implements IUpdatable
 		{
 			this.spawnEvent('daily_briefcase', 'Daily landmark briefcase · follow the beacon');
 		}
+		else if (eventType === 'market_raid')
+		{
+			this.spawnEvent('market_raid', 'Market Task Force raid reported nearby');
+		}
 		else
 		{
 			this.spawnEvent('vip_pickup', 'VIP pickup request');
 		}
+	}
+
+	private updateWeather(unscaledTimeStep: number): void
+	{
+		if (!this.isMainlandDistrict())
+		{
+			return;
+		}
+		if (this.stormRemainingSeconds <= 0)
+		{
+			this.nextStormSeconds -= unscaledTimeStep;
+			if (this.nextStormSeconds <= 0)
+			{
+				this.startRainstorm();
+			}
+			return;
+		}
+		this.stormRemainingSeconds = Math.max(0, this.stormRemainingSeconds - unscaledTimeStep);
+		this.updateRainPosition(unscaledTimeStep);
+		if (this.stormRemainingSeconds <= 0)
+		{
+			this.stopRainstorm();
+		}
+	}
+
+	private startRainstorm(): void
+	{
+		this.stormRemainingSeconds = 42;
+		this.nextStormSeconds = 150 + Math.random() * 90;
+		this.rainRoot = new THREE.Group();
+		this.rainRoot.name = 'Lagos_Flash_Rain';
+		this.rainPositions = new Float32Array(180 * 6);
+		for (let index = 0; index < 180; index++)
+		{
+			const offset = index * 6;
+			const x = (Math.random() - 0.5) * 28;
+			const y = Math.random() * 14;
+			const z = (Math.random() - 0.5) * 28;
+			this.rainPositions[offset] = x;
+			this.rainPositions[offset + 1] = y;
+			this.rainPositions[offset + 2] = z;
+			this.rainPositions[offset + 3] = x + 0.035;
+			this.rainPositions[offset + 4] = y - 0.9;
+			this.rainPositions[offset + 5] = z;
+		}
+		const rainGeometry = new THREE.BufferGeometry();
+		rainGeometry.setAttribute(
+			'position',
+			new THREE.BufferAttribute(this.rainPositions, 3)
+		);
+		this.rainLines = new THREE.LineSegments(
+			rainGeometry,
+			new THREE.LineBasicMaterial({
+				color: 0xc3e0e8,
+				transparent: true,
+				opacity: 0.5,
+				depthWrite: false
+			})
+		);
+		this.rainRoot.add(this.rainLines);
+		this.world.graphicsWorld.add(this.rainRoot);
+
+		const playerPosition = this.getPlayerPosition();
+		const floodPosition = playerPosition.clone().addScaledVector(this.getPlayerForward(), 9);
+		const groundY = this.world.getGroundY(floodPosition.x, floodPosition.z, playerPosition.y + 3, 8);
+		const floodMaterial = new THREE.MeshBasicMaterial({
+			color: 0x587f89,
+			transparent: true,
+			opacity: 0.48,
+			depthWrite: false,
+			side: THREE.DoubleSide
+		});
+		this.floodPatch = new THREE.Mesh(new THREE.PlaneGeometry(13, 6), floodMaterial);
+		this.floodPatch.name = 'Lowland_Street_Flood_Patch';
+		this.floodPatch.rotation.x = -Math.PI / 2;
+		this.floodPatch.position.set(
+			floodPosition.x,
+			(groundY === undefined ? playerPosition.y : groundY) + 0.045,
+			floodPosition.z
+		);
+		this.world.graphicsWorld.add(this.floodPatch);
+		this.world.lagosTrafficManager.setFlooded(true, floodPosition);
+		this.world.lagosPedestrianManager.setFlooded(true);
+		this.world.lagosGameplayManager.setFlooded(true, floodPosition);
+		this.world.lagosGameplayManager.notify(
+			'Heavy wet-season rain · low-lying Mainland roads are flooding. Traffic is moving slowly.'
+		);
+	}
+
+	private updateRainPosition(unscaledTimeStep: number): void
+	{
+		if (this.rainRoot === undefined || this.rainPositions === undefined)
+		{
+			return;
+		}
+		const position = this.getPlayerPosition();
+		this.rainRoot.position.set(position.x, position.y, position.z);
+		for (let index = 0; index < this.rainPositions.length / 6; index++)
+		{
+			const offset = index * 6;
+			const yIndex = offset + 1;
+			this.rainPositions[yIndex] -= unscaledTimeStep * 18;
+			this.rainPositions[offset + 4] -= unscaledTimeStep * 18;
+			if (this.rainPositions[yIndex] < -1)
+			{
+				const x = (Math.random() - 0.5) * 28;
+				const y = 9 + Math.random() * 5;
+				const z = (Math.random() - 0.5) * 28;
+				this.rainPositions[offset] = x;
+				this.rainPositions[yIndex] = y;
+				this.rainPositions[offset + 2] = z;
+				this.rainPositions[offset + 3] = x + 0.035;
+				this.rainPositions[offset + 4] = y - 0.9;
+				this.rainPositions[offset + 5] = z;
+			}
+		}
+		const positionAttribute = (this.rainLines.geometry as THREE.BufferGeometry)
+			.getAttribute('position') as THREE.BufferAttribute;
+		positionAttribute.needsUpdate = true;
+	}
+
+	private stopRainstorm(): void
+	{
+		if (this.rainRoot !== undefined)
+		{
+			this.world.graphicsWorld.remove(this.rainRoot);
+			this.rainRoot.traverse((object) =>
+			{
+				if (object instanceof THREE.LineSegments)
+				{
+					object.geometry.dispose();
+					const materials = Array.isArray(object.material) ?
+						object.material : [object.material];
+					materials.forEach((material) => material.dispose());
+				}
+			});
+		}
+		if (this.floodPatch !== undefined)
+		{
+			this.world.graphicsWorld.remove(this.floodPatch);
+			this.floodPatch.geometry.dispose();
+			if (Array.isArray(this.floodPatch.material))
+			{
+				this.floodPatch.material.forEach((material) => material.dispose());
+			}
+			else
+			{
+				(this.floodPatch.material as THREE.MeshBasicMaterial).dispose();
+			}
+		}
+		this.rainRoot = undefined;
+		this.rainLines = undefined;
+		this.rainPositions = undefined;
+		this.floodPatch = undefined;
+		this.world.lagosTrafficManager.setFlooded(false);
+		this.world.lagosPedestrianManager.setFlooded(false);
+		this.world.lagosGameplayManager.setFlooded(false);
+		this.world.lagosGameplayManager.notify('The flash flood has drained from the road.');
+	}
+
+	private isMainlandDistrict(): boolean
+	{
+		return this.world.district === 'oshodi' ||
+			this.world.district === 'maryland' ||
+			this.world.district === 'surulere';
 	}
 
 	private spawnEvent(type: LagosEventType, label: string): void
@@ -420,7 +620,38 @@ export class DynamicEventDirector implements IUpdatable
 		this.activeEvent = event;
 		marker.position.copy(position);
 		this.world.graphicsWorld.add(marker);
+		if (type === 'market_raid')
+		{
+			event.actors = this.spawnMarketRaidOfficers(position);
+			this.world.lagosPedestrianManager.panicNearby(position, 22);
+		}
 		this.world.lagosGameplayManager.notify(label + ' · follow the radar beacon.');
+	}
+
+	private spawnMarketRaidOfficers(position: THREE.Vector3): Character[]
+	{
+		return [-1, 1].map((side, index) =>
+		{
+			const officer = new LagosCharacter({
+				scene: createProceduralHuman('Police', this.eventCount * 2 + index),
+				animations: withRequiredCharacterAnimations(createLocomotionClips())
+			});
+			officer.name = 'Lagos_Market_Task_Force_' + this.eventCount + '_' + index;
+			officer.userData.archetype = 'Police Task Force';
+			officer.setPosition(position.x + side * 2.2, position.y, position.z + 1.5);
+			officer.setOrientation(
+				position.clone().sub(officer.position).setY(0),
+				true
+			);
+			officer.setBehaviour(new RandomBehaviour(450));
+			this.world.graphicsTierManager.registerAdaptiveMaterials(officer);
+			this.world.add(officer);
+			this.world.lagosGameplayManager.bodySwapController.register(
+				officer,
+				'Police Task Force'
+			);
+			return officer;
+		});
 	}
 
 	private beginBagSnatch(openingAmbush: boolean): void
@@ -726,6 +957,11 @@ export class DynamicEventDirector implements IUpdatable
 			this.world.lagosGameplayManager.bodySwapController.unregister(active.target);
 			this.removeCharacter(active.target);
 		}
+		active.actors?.forEach((actor) =>
+		{
+			this.world.lagosGameplayManager.bodySwapController.unregister(actor);
+			this.removeCharacter(actor);
+		});
 		active.marker.traverse((object) =>
 		{
 			const mesh = object as THREE.Mesh;

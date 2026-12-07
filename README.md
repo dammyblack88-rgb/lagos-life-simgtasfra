@@ -39,11 +39,12 @@ Mostly a playground for exploring how conventional third person gameplay mechani
 ## Lagos prototype
 
 Run `npm run dev` or `npm start` and open `http://localhost:8080`. Oshodi Lagos
-starts by default. The page launcher switches between Oshodi, Maryland,
-Surulere, the Third Mainland Bridge, Dev/Ultra graphics, and the original
-Sketchbook `world.glb`. Paradise Heat is a separate project and is not included
-in this repository. Both npm server commands set the Webpack 4 OpenSSL
-compatibility option through a local Node wrapper.
+starts by default in Ultra PBR mode. The page launcher switches between
+Oshodi, Maryland, Surulere, the Third Mainland Bridge, graphics tiers, and the
+original Sketchbook `world.glb`; Dev Mode remains available for modest
+hardware. Paradise Heat is a separate project and is not included in this
+repository. Both npm server commands set the Webpack 4 OpenSSL compatibility
+option through a local Node wrapper.
 
 ### Develop in GitHub Codespaces
 

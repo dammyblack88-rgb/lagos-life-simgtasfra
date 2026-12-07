@@ -58,7 +58,7 @@ function getOptions(options: BootLagosOptions): {
 	const query = new URLSearchParams(window.location.search);
 	const queryDistrict = query.get('district') || '';
 	const district = options.district || (isDistrict(queryDistrict) ? queryDistrict : 'oshodi');
-	const mode = options.mode || query.get('mode') || 'low';
+	const mode = options.mode || query.get('mode') || 'high';
 	return {
 		district,
 		tier: mode === 'ultra' || mode === 'high' ?
@@ -520,11 +520,18 @@ export function bootLagos(options: BootLagosOptions = {}): Promise<World>
 					return;
 				}
 
+				const playerPath = characterPaths.filter((path) =>
+					/(?:^|\/)player_[^/]+\.glb$/i.test(path)
+				)[0] || characterPaths[0];
+				const npcPaths = characterPaths.filter((path) => path !== playerPath);
 				world.lagosGLBLoader.load(
-					characterPaths[0],
+					playerPath,
 					(gltf) =>
 					{
-						world.lagosGameplayManager.setNPCAssetPaths(characterPaths);
+						if (npcPaths.length > 0)
+						{
+							world.lagosGameplayManager.setNPCAssetPaths(npcPaths);
+						}
 						spawnPlayer(world, {
 							scene: gltf.scene,
 							animations: gltf.animations

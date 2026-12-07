@@ -40,6 +40,17 @@ const status = getElement<HTMLElement>('status');
 const destination = getElement<HTMLElement>('destination');
 const resetButton = getElement<HTMLButtonElement>('reset-view');
 const variantControl = getElement<HTMLElement>('variant-control');
+const librarySearch = getElement<HTMLInputElement>('library-search');
+const librarySelect = getElement<HTMLSelectElement>('library-assets');
+const loadLibraryButton = getElement<HTMLButtonElement>('load-library-asset');
+const meshInspector = getElement<HTMLElement>('mesh-inspector');
+const assetSummary = getElement<HTMLElement>('asset-summary');
+const roughnessInput = getElement<HTMLInputElement>('pbr-roughness');
+const roughnessValue = getElement<HTMLElement>('pbr-roughness-value');
+const metalnessInput = getElement<HTMLInputElement>('pbr-metalness');
+const metalnessValue = getElement<HTMLElement>('pbr-metalness-value');
+const applyPbrButton = getElement<HTMLButtonElement>('apply-pbr');
+const showBoundsInput = getElement<HTMLInputElement>('show-bounds');
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -83,6 +94,11 @@ scene.add(previewPivot);
 let activeAsset: LagosWorkshopAsset;
 let animationMixer: THREE.AnimationMixer | null = null;
 let isImportedAsset = false;
+let activeCatalogEntry: WorkshopCatalogEntry | null = null;
+let importedCopyPath: string | null = null;
+let catalogEntries: WorkshopCatalogEntry[] = [];
+let boundsHelper: THREE.BoxHelper | null = null;
+let selectedObjectHelper: THREE.BoxHelper | null = null;
 let cameraTargetHeight = 0.9;
 let isDragging = false;
 let previousPointerX = 0;
@@ -93,6 +109,17 @@ dracoLoader.setWorkerLimit(1);
 dracoLoader.preload();
 const gltfLoader = new GLTFLoader();
 gltfLoader.setDRACOLoader(dracoLoader);
+
+interface WorkshopCatalogEntry
+{
+	id: string;
+	category: string;
+	url: string;
+	source_file?: string | null;
+	tags?: string[];
+	size_bytes?: number;
+	license?: string;
+}
 
 interface AssetPromptPreset
 {
@@ -144,6 +171,165 @@ function setStatus(message: string): void
 	status.textContent = message;
 }
 
+function parseCatalogAssets(value: unknown, label: string): WorkshopCatalogEntry[]
+{
+	if (typeof value !== 'object' || value === null ||
+		!Array.isArray((value as { assets?: unknown }).assets))
+	{
+		throw new Error(label + ' has an invalid asset list.');
+	}
+
+	return (value as { assets: unknown[] }).assets.map((item) =>
+	{
+		if (typeof item !== 'object' || item === null)
+		{
+			throw new Error(label + ' contains an invalid asset record.');
+		}
+		const entry = item as WorkshopCatalogEntry;
+		if (typeof entry.id !== 'string' || typeof entry.category !== 'string' ||
+			typeof entry.url !== 'string' || entry.url.indexOf('/public/') !== 0 ||
+			entry.url.indexOf('..') >= 0)
+		{
+			throw new Error(label + ' contains an incomplete or unsafe asset URL.');
+		}
+		return entry;
+	});
+}
+
+function renderCatalogOptions(): void
+{
+	const query = librarySearch.value.trim().toLowerCase();
+	const matches = catalogEntries.filter((entry) =>
+		(entry.id + ' ' + entry.category + ' ' + (entry.tags || []).join(' '))
+			.toLowerCase().indexOf(query) >= 0
+	).sort((left, right) => left.id.localeCompare(right.id));
+
+	while (librarySelect.firstChild !== null)
+	{
+		librarySelect.removeChild(librarySelect.firstChild);
+	}
+	if (matches.length === 0)
+	{
+		const option = document.createElement('option');
+		option.value = '';
+		option.textContent = catalogEntries.length === 0 ?
+			'No published local GLBs found' : 'No assets match this search';
+		librarySelect.appendChild(option);
+		return;
+	}
+
+	matches.forEach((entry) =>
+	{
+		const option = document.createElement('option');
+		option.value = entry.id;
+		option.textContent = entry.id + ' · ' + entry.category;
+		librarySelect.appendChild(option);
+	});
+}
+
+function loadAssetCatalog(): void
+{
+	const urls = [
+		'/public/MANIFEST/world_manifest.json',
+		'/public/MANIFEST/local_model_manifest.json'
+	];
+	const failures: string[] = [];
+	const requests = urls.map((url) =>
+		fetch(url, { cache: 'no-store' }).then((response) =>
+		{
+			if (!response.ok)
+			{
+				throw new Error('HTTP ' + response.status);
+			}
+			return response.json();
+		}).then((manifest) => parseCatalogAssets(manifest, url)).catch((error) =>
+		{
+			failures.push(url + ': ' +
+				(error instanceof Error ? error.message : 'request failed'));
+			return [];
+		})
+	);
+
+	Promise.all(requests).then((groups) =>
+	{
+		const byId: { [id: string]: WorkshopCatalogEntry } = Object.create(null);
+		groups.forEach((entries) =>
+		{
+			entries.forEach((entry) => { byId[entry.id] = entry; });
+		});
+		catalogEntries = Object.keys(byId).map((id) => byId[id]);
+		renderCatalogOptions();
+		if (failures.length > 0)
+		{
+			setStatus('Loaded ' + catalogEntries.length + ' local asset(s); manifest issue(s): ' +
+				failures.join(' | ') + '. File import remains available.');
+		}
+		else
+		{
+			setStatus('Loaded ' + catalogEntries.length + ' published local GLB asset(s).');
+		}
+	});
+}
+
+function copyPathForCategory(category: string): string
+{
+	if (category.toLowerCase() === 'vehicles')
+	{
+		return 'public/models/vehicles/';
+	}
+	if (category.toLowerCase() === 'characters')
+	{
+		return 'public/models/characters/';
+	}
+	return 'public/models/props/';
+}
+
+function loadSelectedLibraryAsset(): void
+{
+	const entry = catalogEntries.filter((candidate) => candidate.id === librarySelect.value)[0];
+	if (entry === undefined)
+	{
+		setStatus('Select a published local model, or use the GLB file importer.');
+		return;
+	}
+
+	loadLibraryButton.disabled = true;
+	setStatus('Loading local asset ' + entry.id + '…');
+	gltfLoader.load(
+		entry.url,
+		(gltf) =>
+		{
+			try
+			{
+				const root = new THREE.Group();
+				root.add(gltf.scene);
+				setImportedPreview({
+					scene: root,
+					animations: gltf.animations,
+					fileName: entry.id + '.glb',
+					copyPath: copyPathForCategory(entry.category)
+				}, entry.id + '.glb', copyPathForCategory(entry.category));
+				activeCatalogEntry = entry;
+				inspectAsset();
+				setStatus('Loaded ' + entry.id +
+					'. Review the source and licence fields before redistribution.');
+			}
+			catch (error)
+			{
+				setStatus('Could not inspect ' + entry.id + ': ' +
+					(error instanceof Error ? error.message : 'invalid model.'));
+			}
+			loadLibraryButton.disabled = false;
+		},
+		undefined,
+		(error) =>
+		{
+			setStatus('Could not load ' + entry.url + ': ' + error.message);
+			loadLibraryButton.disabled = false;
+		}
+	);
+}
+
 function updatePromptPreset(): void
 {
 	const preset = promptPresets[assetType.value];
@@ -186,14 +372,14 @@ function getCopyPath(kind: string): string
 {
 	if (kind === 'danfo')
 	{
-		return 'build/assets/';
+		return 'public/models/vehicles/';
 	}
 	if (kind === 'street-stall' || kind === 'market-kiosk' ||
 		kind === 'bus-stop' || kind === 'water-jerrycan')
 	{
-		return 'build/assets/props/';
+		return 'public/models/props/';
 	}
-	return 'build/assets/characters/';
+	return 'public/models/characters/';
 }
 
 function getSafeFileName(value: string): string
@@ -209,8 +395,215 @@ function getSafeFileName(value: string): string
 function updateDestination(): void
 {
 	destination.textContent = 'After download, copy to: ' +
-		(isImportedAsset ? getCopyPath(assetType.value) : activeAsset.copyPath) +
+		(isImportedAsset ? importedCopyPath || getCopyPath(assetType.value) : activeAsset.copyPath) +
 		getSafeFileName(assetName.value);
+}
+
+interface TextureSlot
+{
+	name: string;
+	texture: THREE.Texture;
+}
+
+function getTextureSlots(material: THREE.Material): TextureSlot[]
+{
+	const pbr = material as THREE.MeshStandardMaterial;
+	const candidates: Array<{ name: string; texture?: THREE.Texture }> = [
+		{ name: 'base color', texture: pbr.map },
+		{ name: 'normal', texture: pbr.normalMap },
+		{ name: 'roughness', texture: pbr.roughnessMap },
+		{ name: 'metalness', texture: pbr.metalnessMap },
+		{ name: 'ambient occlusion', texture: pbr.aoMap },
+		{ name: 'emissive', texture: pbr.emissiveMap },
+		{ name: 'alpha', texture: pbr.alphaMap },
+		{ name: 'bump', texture: pbr.bumpMap },
+		{ name: 'displacement', texture: pbr.displacementMap }
+	];
+	return candidates.filter((slot): slot is { name: string; texture: THREE.Texture } =>
+		slot.texture instanceof THREE.Texture)
+		.map((slot) => ({ name: slot.name, texture: slot.texture }));
+}
+
+function getTextureDimensions(texture: THREE.Texture): string
+{
+	const image = texture.image as {
+		width?: number;
+		height?: number;
+		naturalWidth?: number;
+		naturalHeight?: number;
+	};
+	const width = image.naturalWidth || image.width || 0;
+	const height = image.naturalHeight || image.height || 0;
+	return width > 0 && height > 0 ? width + '×' + height : 'dimensions unavailable';
+}
+
+function triangleCount(mesh: THREE.Mesh): number
+{
+	const geometry = mesh.geometry as THREE.BufferGeometry;
+	const position = geometry.attributes.position;
+	if (position === undefined)
+	{
+		return 0;
+	}
+	const elementCount = geometry.index === null ? position.count : geometry.index.count;
+	return Math.floor(elementCount / 3);
+}
+
+function inspectAsset(): void
+{
+	const materials: THREE.Material[] = [];
+	const textures: THREE.Texture[] = [];
+	let meshCount = 0;
+	let triangles = 0;
+	let missingUvCount = 0;
+	const meshRows: Array<{ object: THREE.Object3D; depth: number }> = [];
+	let nodeCount = 0;
+
+	function collect(object: THREE.Object3D, depth: number): void
+	{
+		nodeCount++;
+		if (nodeCount <= 600)
+		{
+			meshRows.push({ object, depth });
+		}
+		const mesh = object as THREE.Mesh;
+		if (mesh.isMesh)
+		{
+			meshCount++;
+			triangles += triangleCount(mesh);
+			if ((mesh.geometry as THREE.BufferGeometry).attributes.uv === undefined)
+			{
+				missingUvCount++;
+			}
+			const meshMaterials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+			meshMaterials.forEach((material) =>
+			{
+				if (materials.indexOf(material) < 0)
+				{
+					materials.push(material);
+					getTextureSlots(material).forEach((slot) =>
+					{
+						if (textures.indexOf(slot.texture) < 0)
+						{
+							textures.push(slot.texture);
+						}
+					});
+				}
+			});
+		}
+		object.children.forEach((child) => collect(child, depth + 1));
+	}
+	collect(activeAsset.scene, 0);
+
+	while (meshInspector.firstChild !== null)
+	{
+		meshInspector.removeChild(meshInspector.firstChild);
+	}
+	meshRows.forEach((row) =>
+	{
+		const object = row.object;
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.setAttribute('role', 'treeitem');
+		button.style.paddingLeft = (8 + row.depth * 12) + 'px';
+		const mesh = object as THREE.Mesh;
+		let description = (object.name || object.type) + ' · ' + object.type;
+		if (mesh.isMesh)
+		{
+			const geometry = mesh.geometry as THREE.BufferGeometry;
+			const materialsForMesh = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+			const materialNames = materialsForMesh.map((material) => material.name || material.type);
+			description += ' · ' + triangleCount(mesh) + ' tris · UV0 ' +
+				(geometry.attributes.uv === undefined ? 'missing' : 'present') +
+				' · ' + materialNames.join(', ');
+		}
+		button.textContent = description;
+		button.addEventListener('click', () => selectObjectForInspection(object));
+		meshInspector.appendChild(button);
+	});
+	if (nodeCount > meshRows.length)
+	{
+		const note = document.createElement('p');
+		note.className = 'note';
+		note.textContent = 'Hierarchy display capped at 600 nodes; statistics include the full model.';
+		meshInspector.appendChild(note);
+	}
+
+	const textureDetails: string[] = [];
+	materials.forEach((material) =>
+	{
+		getTextureSlots(material).forEach((slot) =>
+		{
+			textureDetails.push((material.name || material.type) + ' · ' +
+				slot.name + ' · ' + getTextureDimensions(slot.texture));
+		});
+	});
+	const animationNames = activeAsset.animations.map((clip) => clip.name || '(unnamed)');
+	const sourceDetails = activeCatalogEntry === null ?
+		'Source: user-selected file; provenance not recorded\nLicence: not verified' :
+		'Source: ' + (activeCatalogEntry.source_file || 'not recorded') +
+			'\nLicence: ' + (activeCatalogEntry.license || 'not recorded');
+	assetSummary.textContent =
+		'Meshes: ' + meshCount + '   Triangles: ' + triangles +
+		'\nMaterials: ' + materials.length + '   Unique textures: ' + textures.length +
+		'\nMeshes missing UV0: ' + missingUvCount +
+		'\nAnimations: ' + (animationNames.length > 0 ? animationNames.join(', ') : 'none') +
+		'\nTexture slots:\n' + (textureDetails.length > 0 ? textureDetails.join('\n') : 'none detected') +
+		'\n' + sourceDetails;
+}
+
+function selectObjectForInspection(object: THREE.Object3D): void
+{
+	if (selectedObjectHelper !== null)
+	{
+		scene.remove(selectedObjectHelper);
+		selectedObjectHelper = null;
+	}
+	selectedObjectHelper = new THREE.BoxHelper(object, new THREE.Color(0xe8c86d));
+	scene.add(selectedObjectHelper);
+}
+
+function updateBoundsHelper(): void
+{
+	if (boundsHelper !== null)
+	{
+		scene.remove(boundsHelper);
+		boundsHelper = null;
+	}
+	if (showBoundsInput.checked && activeAsset !== undefined)
+	{
+		boundsHelper = new THREE.BoxHelper(activeAsset.scene, new THREE.Color(0x62c5a0));
+		scene.add(boundsHelper);
+	}
+}
+
+function applyPbrValues(): void
+{
+	let updatedMaterials = 0;
+	activeAsset.scene.traverse((object) =>
+	{
+		const mesh = object as THREE.Mesh;
+		if (!mesh.isMesh)
+		{
+			return;
+		}
+		const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+		materials.forEach((material) =>
+		{
+			if (material instanceof THREE.MeshStandardMaterial)
+			{
+				material.roughness = Number(roughnessInput.value);
+				material.metalness = Number(metalnessInput.value);
+				material.needsUpdate = true;
+				updatedMaterials++;
+			}
+		});
+	});
+	setStatus(updatedMaterials > 0 ?
+		'Applied PBR roughness and metalness to ' + updatedMaterials +
+			' standard-material slot(s). Authored texture maps were preserved.' :
+		'No MeshStandardMaterial slots were found; imported materials were left unchanged.');
+	inspectAsset();
 }
 
 function updateAnimationOptions(): void
@@ -282,6 +675,16 @@ function setPreview(asset: LagosWorkshopAsset, filenameFromImport?: string): voi
 		animationMixer.stopAllAction();
 		animationMixer = null;
 	}
+	if (boundsHelper !== null)
+	{
+		scene.remove(boundsHelper);
+		boundsHelper = null;
+	}
+	if (selectedObjectHelper !== null)
+	{
+		scene.remove(selectedObjectHelper);
+		selectedObjectHelper = null;
+	}
 	while (previewPivot.children.length > 0)
 	{
 		previewPivot.remove(previewPivot.children[0]);
@@ -289,6 +692,8 @@ function setPreview(asset: LagosWorkshopAsset, filenameFromImport?: string): voi
 
 	activeAsset = asset;
 	isImportedAsset = filenameFromImport !== undefined;
+	activeCatalogEntry = null;
+	importedCopyPath = null;
 	asset.scene.updateMatrixWorld(true);
 	const bounds = new THREE.Box3().setFromObject(asset.scene);
 	if (bounds.isEmpty())
@@ -308,11 +713,13 @@ function setPreview(asset: LagosWorkshopAsset, filenameFromImport?: string): voi
 
 	const imported = isImportedAsset;
 	assetName.value = imported ?
-		filenameFromImport.replace(/\.glb$/i, '') :
+		filenameFromImport.replace(/\.glb$/i, '') + '-polished' :
 		asset.fileName.replace(/\.glb$/i, '');
 	variantControl.hidden = imported ||
 		(assetType.value !== 'player' && assetType.value !== 'pedestrian' &&
 			assetType.value !== 'hawker' && assetType.value !== 'conductor');
+	inspectAsset();
+	updateBoundsHelper();
 	updateDestination();
 	updateAnimationOptions();
 	if (imported)
@@ -327,6 +734,17 @@ function setPreview(asset: LagosWorkshopAsset, filenameFromImport?: string): voi
 	{
 		setStatus('Local blockout ready. Use the copied prompt and external generator for realistic output.');
 	}
+}
+
+function setImportedPreview(
+	asset: LagosWorkshopAsset,
+	filename: string,
+	copyPath: string
+): void
+{
+	setPreview(asset, filename);
+	importedCopyPath = copyPath;
+	updateDestination();
 }
 
 function createSelectedAsset(): void
@@ -352,6 +770,14 @@ function animate(): void
 	if (animationMixer !== null)
 	{
 		animationMixer.update(delta);
+	}
+	if (boundsHelper !== null)
+	{
+		boundsHelper.update();
+	}
+	if (selectedObjectHelper !== null)
+	{
+		selectedObjectHelper.update();
 	}
 	renderer.render(scene, camera);
 }
@@ -440,12 +866,12 @@ function importGLB(file: File): void
 				{
 					const importedRoot = new THREE.Group();
 					importedRoot.add(gltf.scene);
-					setPreview({
+					setImportedPreview({
 						scene: importedRoot,
 						animations: gltf.animations,
 						fileName: file.name,
 						copyPath: getCopyPath(assetType.value)
-					}, file.name);
+					}, file.name, getCopyPath(assetType.value));
 				}
 				catch (error)
 				{
@@ -492,6 +918,18 @@ importInput.addEventListener('change', () =>
 		importGLB(file);
 	}
 });
+librarySearch.addEventListener('input', renderCatalogOptions);
+loadLibraryButton.addEventListener('click', loadSelectedLibraryAsset);
+roughnessInput.addEventListener('input', () =>
+{
+	roughnessValue.textContent = Number(roughnessInput.value).toFixed(2);
+});
+metalnessInput.addEventListener('input', () =>
+{
+	metalnessValue.textContent = Number(metalnessInput.value).toFixed(2);
+});
+applyPbrButton.addEventListener('click', applyPbrValues);
+showBoundsInput.addEventListener('change', updateBoundsHelper);
 resetButton.addEventListener('click', () =>
 {
 	previewPivot.rotation.set(0, 0, 0);
@@ -536,4 +974,5 @@ canvas.addEventListener('wheel', (event) =>
 window.addEventListener('resize', resizeViewer);
 updatePromptPreset();
 createSelectedAsset();
+loadAssetCatalog();
 animate();

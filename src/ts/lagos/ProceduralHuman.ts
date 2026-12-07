@@ -37,7 +37,14 @@ const requiredAnimationNames: string[] = [
 	'driving',
 	'sitting',
 	'sitting_shift_left',
-	'sitting_shift_right'
+	'sitting_shift_right',
+	'punch_left',
+	'punch_right',
+	'kick_left',
+	'kick_right',
+	'block',
+	'dodge',
+	'hit_react'
 ];
 
 interface HumanPalette
@@ -574,6 +581,11 @@ export function createLocomotionClips(): THREE.AnimationClip[]
 		if (name === 'walk') return createGaitClip(name, 0.82, 0.42);
 		if (name === 'run') return createGaitClip(name, 0.56, 0.62);
 		if (name === 'sprint') return createGaitClip(name, 0.42, 0.78);
+		if (name.indexOf('punch_') === 0 || name.indexOf('kick_') === 0 ||
+			name === 'block' || name === 'dodge' || name === 'hit_react')
+		{
+			return createCombatClip(name);
+		}
 		return new THREE.AnimationClip(name, 0.5, []);
 	});
 }
@@ -651,6 +663,101 @@ function createGaitClip(name: string, duration: number, stride: number): THREE.A
 			new THREE.NumberKeyframeTrack('Human_UpperArm_' + side + '.rotation[x]', times, armValues),
 			new THREE.NumberKeyframeTrack('Human_Elbow_' + side + '.rotation[x]', times, elbowFlexValues),
 			new THREE.NumberKeyframeTrack('Human_Foot_' + side + '.rotation[x]', times, footValues)
+		);
+	}
+
+	return new THREE.AnimationClip(name, duration, tracks);
+}
+
+function createCombatClip(name: string): THREE.AnimationClip
+{
+	const duration = name.indexOf('kick_') === 0 ? 0.62 :
+		name === 'block' ? 0.8 : name === 'dodge' ? 0.38 : 0.44;
+	const tracks: THREE.KeyframeTrack[] = [];
+
+	if (name === 'block')
+	{
+		for (const side of [-1, 1])
+		{
+			tracks.push(
+				new THREE.NumberKeyframeTrack(
+					'Human_UpperArm_' + side + '.rotation[x]',
+					[0, duration * 0.25, duration],
+					[-0.2, -1.05, -0.2]
+				),
+				new THREE.NumberKeyframeTrack(
+					'Human_Elbow_' + side + '.rotation[x]',
+					[0, duration * 0.25, duration],
+					[0, -0.85, 0]
+				)
+			);
+		}
+		tracks.push(
+			new THREE.NumberKeyframeTrack(
+				'Human_Torso.rotation[x]',
+				[0, duration * 0.25, duration],
+				[0, 0.08, 0]
+			)
+		);
+	}
+	else if (name === 'dodge')
+	{
+		tracks.push(
+			new THREE.NumberKeyframeTrack(
+				'Human_Torso.rotation[z]',
+				[0, duration * 0.35, duration],
+				[0, 0.32, 0]
+			),
+			new THREE.NumberKeyframeTrack(
+				'Human_Pelvis.position[y]',
+				[0, duration * 0.35, duration],
+				[0.74, 0.65, 0.74]
+			)
+		);
+	}
+	else if (name === 'hit_react')
+	{
+		for (const side of [-1, 1])
+		{
+			tracks.push(
+				new THREE.NumberKeyframeTrack(
+					'Human_UpperArm_' + side + '.rotation[x]',
+					[0, duration * 0.3, duration],
+					[0, -0.8, 0]
+				)
+			);
+		}
+		tracks.push(
+			new THREE.NumberKeyframeTrack(
+				'Human_Torso.rotation[x]',
+				[0, duration * 0.3, duration],
+				[0, 0.2, 0]
+			)
+		);
+	}
+	else
+	{
+		const side = name.endsWith('left') ? -1 : 1;
+		const isKick = name.indexOf('kick_') === 0;
+		const limb = isKick ? 'Human_Thigh_' : 'Human_UpperArm_';
+		const joint = isKick ? 'Human_Knee_' : 'Human_Elbow_';
+		const swing = isKick ? 0.95 : -1.45;
+		tracks.push(
+			new THREE.NumberKeyframeTrack(
+				limb + side + '.rotation[x]',
+				[0, duration * 0.25, duration * 0.58, duration],
+				[0, swing * 0.45, swing, 0]
+			),
+			new THREE.NumberKeyframeTrack(
+				joint + side + '.rotation[x]',
+				[0, duration * 0.25, duration * 0.58, duration],
+				[0, isKick ? -0.28 : -0.25, isKick ? -0.12 : -0.65, 0]
+			),
+			new THREE.NumberKeyframeTrack(
+				'Human_Torso.rotation[y]',
+				[0, duration * 0.25, duration * 0.58, duration],
+				[0, side * 0.14, side * 0.28, 0]
+			)
 		);
 	}
 

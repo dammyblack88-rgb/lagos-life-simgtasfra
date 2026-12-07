@@ -27,6 +27,28 @@ deduplicates loads, and clones skinned scenes with `SkeletonUtils`;
 `npm start`, and `npm run build` copy the needed decoder files from the
 installed Three.js package. The Apache 2.0 license is included beside them.
 
+## Original Lagos MVP starter pack
+
+Run `npm run assets:build` to execute `scripts/build-lagos-mvp-assets.js`,
+regenerate the local manifests, and build the existing Asset Workshop. The
+Node-only generator writes original low-poly GLB geometry without adding
+packages or requiring Blender. It creates weathered Danfo and Keke vehicle
+visuals, a construction plot, street-prop set, garri basin, soaked-garri bowl,
+unbranded wrapped snack, and four Nigerian character templates under
+`public/models/`. It preserves unrelated files and only rebuilds a target file
+when its GLB provenance identifies it as output from this generator.
+
+Vehicle wheels are separate named GLB nodes with metadata consumed by the
+existing vehicle physics, and plate metadata requests `LAGOS` / `EPE 732XY`
+from the existing Nigerian plate renderer. Character GLBs contain a low-poly
+skinned mesh, original skeleton, and `idle`, `walk`, `run`, and `sprint` clips;
+the player path is selected separately from the ordered NPC pool. The generated
+vehicle and prop records are registered in the existing local model manifest.
+Solid-color PBR materials keep these models compact; they are stylized starter
+assets, not photoreal models, textured/UV-mapped production art, face rigs, or
+a claim of measured Intel HD 530 performance. Existing procedural gameplay
+fallbacks remain in place.
+
 ## Drop-in model folders
 
 The prestart, predev, and prebuild scripts scan these folders and generate a
@@ -40,8 +62,9 @@ local model manifest:
 
 No separate asset manager is needed: the existing `AssetLoader` combines the
 generated catalog with `world_manifest.json`, loads Draco GLBs, and preserves
-procedural fallbacks. Up to four models in each drop-in folder are marked for
-preload. Keep files optimized for the target device. Characters use the
+procedural fallbacks. Models in the local vehicle and prop folders are marked
+for preload; keep this curated set small and optimized for the target device.
+Characters use the
 existing 8,000-triangle validation limit.
 
 Filename tokens determine automatic tags. Names containing `market` or
@@ -49,6 +72,20 @@ Filename tokens determine automatic tags. Names containing `market` or
 `bungalow` as buildings; `pole` or `streetlight` as street props. Models without
 one of those tokens remain generic props. Vehicle models are categorized as
 vehicles.
+
+## Asset Workshop review
+
+`asset-workshop.html` reads the generated world and local model manifests to
+provide a searchable local GLB catalog, alongside manual GLB import. Its
+inspector reports mesh hierarchy, triangle counts, UV0 presence, animation
+clips, material texture slots, and detected texture dimensions. Roughness and
+metalness controls edit loaded `MeshStandardMaterial` values while preserving
+their existing texture maps; the GLB exporter downloads a separate copy and
+does not overwrite the source file. Imported models default to a `-polished`
+filename suffix and a `public/models/` drop-in folder. The optional bounds
+helper is only a visual overall-bounds proxy, not a generated collision mesh.
+The Workshop does not unwrap UVs, rig characters, create animation clips, or
+generate LODs.
 
 ## Custom character models
 

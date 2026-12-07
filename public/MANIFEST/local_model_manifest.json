@@ -2,6 +2,85 @@
   "schema_version": 1,
   "assets": [
     {
+      "id": "aaa_custom_models_vehicles_danfo_weathered",
+      "category": "vehicles",
+      "region": "GLOBAL",
+      "url": "/public/models/vehicles/danfo_weathered.glb",
+      "size_bytes": 80412,
+      "tags": [
+        "danfo",
+        "weathered",
+        "vehicles"
+      ],
+      "preload": true
+    },
+    {
+      "id": "aaa_custom_models_vehicles_keke_napep",
+      "category": "vehicles",
+      "region": "GLOBAL",
+      "url": "/public/models/vehicles/keke_napep.glb",
+      "size_bytes": 55236,
+      "tags": [
+        "keke",
+        "napep",
+        "vehicles"
+      ],
+      "preload": true
+    },
+    {
+      "id": "aaa_custom_models_props_construction_plot",
+      "category": "props",
+      "region": "GLOBAL",
+      "url": "/public/models/props/construction_plot.glb",
+      "size_bytes": 13112,
+      "tags": [
+        "construction",
+        "plot",
+        "props"
+      ],
+      "preload": true
+    },
+    {
+      "id": "aaa_custom_models_props_gala_snack",
+      "category": "props",
+      "region": "GLOBAL",
+      "url": "/public/models/props/gala_snack.glb",
+      "size_bytes": 18900,
+      "tags": [
+        "gala",
+        "snack",
+        "props"
+      ],
+      "preload": true
+    },
+    {
+      "id": "aaa_custom_models_props_garri_basin",
+      "category": "props",
+      "region": "GLOBAL",
+      "url": "/public/models/props/garri_basin.glb",
+      "size_bytes": 23348,
+      "tags": [
+        "garri",
+        "basin",
+        "props"
+      ],
+      "preload": true
+    },
+    {
+      "id": "aaa_custom_models_props_lagos_street_props",
+      "category": "street_props",
+      "region": "GLOBAL",
+      "url": "/public/models/props/lagos_street_props.glb",
+      "size_bytes": 45120,
+      "tags": [
+        "lagos",
+        "street",
+        "props",
+        "street_props"
+      ],
+      "preload": true
+    },
+    {
       "id": "aaa_custom_models_props_lagos_water_jerrycan",
       "category": "props",
       "region": "GLOBAL",
@@ -11,6 +90,20 @@
         "lagos",
         "water",
         "jerrycan",
+        "props"
+      ],
+      "preload": true
+    },
+    {
+      "id": "aaa_custom_models_props_soaked_garri_bowl",
+      "category": "props",
+      "region": "GLOBAL",
+      "url": "/public/models/props/soaked_garri_bowl.glb",
+      "size_bytes": 41448,
+      "tags": [
+        "soaked",
+        "garri",
+        "bowl",
         "props"
       ],
       "preload": true

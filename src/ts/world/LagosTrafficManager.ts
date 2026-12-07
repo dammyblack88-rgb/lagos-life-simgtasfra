@@ -190,6 +190,9 @@ export class LagosTrafficManager implements IUpdatable
 	private spawnCandidateIndex: number = 0;
 	private ownedSpawnCandidateIndex: number = 0;
 	private policeResponseLevel: number = 0;
+	private flooded: boolean = false;
+	private floodCenter?: THREE.Vector3;
+	private floodSplashTime: number = 0;
 	private roadblockMesh?: THREE.Mesh;
 	private roadblockBody?: CANNON.Body;
 
@@ -204,8 +207,66 @@ export class LagosTrafficManager implements IUpdatable
 		world.registerUpdatable(this);
 	}
 
+	public setFlooded(flooded: boolean, position?: THREE.Vector3): void
+	{
+		this.flooded = flooded;
+		this.floodCenter = flooded && position !== undefined ? position.clone() : undefined;
+	}
+
+	public getRepairableVehicle(
+		position: THREE.Vector3,
+		maxDistance: number
+	): Vehicle | undefined
+	{
+		let nearest: Vehicle | undefined;
+		let nearestDistance = maxDistance;
+		this.agents.forEach((agent) =>
+		{
+			if ((agent.incidentType !== 'breakdown' &&
+				agent.incidentType !== 'highway_accident') ||
+				agent.incidentRemainingSeconds <= 0 ||
+				(!(agent.vehicle instanceof DanfoBus) &&
+					!(agent.vehicle instanceof KekeNapep)))
+			{
+				return;
+			}
+			const distance = agent.vehicle.getWorldPosition(new THREE.Vector3())
+				.distanceTo(position);
+			if (distance < nearestDistance)
+			{
+				nearest = agent.vehicle;
+				nearestDistance = distance;
+			}
+		});
+		return nearest;
+	}
+
+	public repairTrafficVehicle(vehicle: Vehicle): boolean
+	{
+		const agent = this.agents.find((candidate) =>
+			candidate.vehicle === vehicle &&
+			candidate.incidentRemainingSeconds > 0 &&
+			(candidate.incidentType === 'breakdown' ||
+				candidate.incidentType === 'highway_accident')
+		);
+		if (agent === undefined ||
+			(!(vehicle instanceof DanfoBus) && !(vehicle instanceof KekeNapep)))
+		{
+			return false;
+		}
+
+		agent.incidentRemainingSeconds = 0;
+		agent.incidentType = undefined;
+		this.removeTrafficIncidentVisual(vehicle);
+		vehicle.triggerAction('throttle', false);
+		vehicle.triggerAction('brake', false);
+		return true;
+	}
+
 	public update(timeStep: number, unscaledTimeStep: number): void
 	{
+		this.floodSplashTime += unscaledTimeStep;
+		this.world.vehicles.forEach((vehicle) => this.updateFloodSplash(vehicle));
 		if (this.graph === undefined || !this.world.assetLoader.isReady)
 		{
 			return;
@@ -1092,8 +1153,9 @@ export class LagosTrafficManager implements IUpdatable
 		agent.vehicle.triggerAction('right', steeringAngle > 0.12);
 
 		const speed = Math.abs(agent.vehicle.speed);
-		agent.vehicle.triggerAction('throttle', speed < 12);
-		agent.vehicle.triggerAction('brake', speed > 15);
+		const speedLimit = this.isInFloodZone(agent.vehicle.position) ? 7 : 12;
+		agent.vehicle.triggerAction('throttle', speed < speedLimit);
+		agent.vehicle.triggerAction('brake', speed > speedLimit + 3);
 	}
 
 	private updatePursuitAgent(agent: TrafficAgent, timeStep: number): void
@@ -1139,10 +1201,76 @@ export class LagosTrafficManager implements IUpdatable
 		);
 		agent.vehicle.triggerAction('left', steeringAngle < -0.12);
 		agent.vehicle.triggerAction('right', steeringAngle > 0.12);
-		const speedLimit = this.policeResponseLevel >= 5 ? 20 : 17;
+		const speedLimit = (this.policeResponseLevel >= 5 ? 20 : 17) *
+			(this.isInFloodZone(agent.vehicle.position) ? 0.68 : 1);
 		const speed = Math.abs(agent.vehicle.speed);
 		agent.vehicle.triggerAction('throttle', speed < speedLimit);
 		agent.vehicle.triggerAction('brake', speed > speedLimit + 3);
+	}
+
+	private isInFloodZone(position: THREE.Vector3): boolean
+	{
+		if (!this.flooded)
+		{
+			return false;
+		}
+		if (this.floodCenter === undefined)
+		{
+			return true;
+		}
+		const dx = position.x - this.floodCenter.x;
+		const dz = position.z - this.floodCenter.z;
+		return dx * dx + dz * dz <= 18 * 18;
+	}
+
+	private updateFloodSplash(vehicle: Vehicle): void
+	{
+		let splash = vehicle.userData.floodSplash as THREE.Group | undefined;
+		if (!this.flooded)
+		{
+			if (splash !== undefined)
+			{
+				splash.visible = false;
+			}
+			return;
+		}
+		if (splash === undefined)
+		{
+			splash = new THREE.Group();
+			splash.name = 'Lagos_Flood_Splash';
+			const material = new THREE.MeshBasicMaterial({
+				color: 0xb5dce3,
+				transparent: true,
+				opacity: 0.48,
+				depthWrite: false
+			});
+			const geometry = new THREE.SphereGeometry(0.08, 6, 4);
+			[-1, 1].forEach((side) =>
+			{
+				[-1, 1].forEach((front) =>
+				{
+					const particle = new THREE.Mesh(geometry, material);
+					particle.position.set(side * 0.72, 0.1, front * 1.15);
+					particle.userData.splashPhase = (side + 1) * 0.8 + (front + 1) * 0.6;
+					splash.add(particle);
+				});
+			});
+			vehicle.add(splash);
+			vehicle.userData.floodSplash = splash;
+		}
+		const speed = vehicle.collision.velocity.length();
+		splash.visible = this.isInFloodZone(vehicle.position) && speed > 3.5;
+		if (!splash.visible)
+		{
+			return;
+		}
+		splash.children.forEach((particle) =>
+		{
+			const phase = Number(particle.userData.splashPhase);
+			const swell = (Math.sin(this.floodSplashTime * 10 + phase) + 1) * 0.5;
+			particle.position.y = 0.08 + swell * 0.28;
+			particle.scale.set(0.75 + swell * 0.6, 0.65 + swell, 0.75 + swell * 0.6);
+		});
 	}
 
 	private addPoliceLightbar(scene: THREE.Object3D, armored: boolean): void

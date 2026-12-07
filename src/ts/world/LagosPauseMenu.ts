@@ -250,9 +250,10 @@ export class LagosPauseMenu
 		{
 			const controls = this.makeCard(
 				'FIELD CONTROLS',
-				'WASD move · E interact / body-swap · F drive · G board Danfo / ride Keke · ' +
+				'WASD move · E interact / body-swap · B quick body-swap near a target (otherwise build) · ' +
+					'F drive · G board Danfo / ride Keke · ' +
 					'V vehicle interior / chase view · P phone · M map · ' +
-					'Hold R while driving for radio · B build · H / F1 guide · J journal'
+					'Hold R while driving for radio · H / F1 guide · J journal'
 			);
 			this.menu.appendChild(controls);
 			return;

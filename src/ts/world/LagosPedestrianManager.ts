@@ -155,6 +155,11 @@ class SidewalkWalker implements ICharacterAI
 		this.character.triggerAction('up', true);
 	}
 
+	public setFlooded(flooded: boolean): void
+	{
+		this.steeringAgent.maxSpeed = flooded ? 0.9 : 1.6;
+	}
+
 	public panicFrom(position: THREE.Vector3): void
 	{
 		this.panicDirection.copy(this.character.getWorldPosition(new THREE.Vector3()))
@@ -314,6 +319,11 @@ export class LagosPedestrianManager
 				character.setBehaviour(new StreetPanicReaction(character, position));
 			}
 		});
+	}
+
+	public setFlooded(flooded: boolean): void
+	{
+		this.walkers.forEach((walker) => walker.setFlooded(flooded));
 	}
 
 	private distanceFromCenter(

@@ -9,6 +9,7 @@ import { SeatType } from '../enums/SeatType';
 import { IUpdatable } from '../interfaces/IUpdatable';
 import { DanfoBus, IDanfoBusServices } from '../vehicles/DanfoBus';
 import { KekeNapep } from '../vehicles/KekeNapep';
+import { Vehicle } from '../vehicles/Vehicle';
 import { LagosHUD, LagosHUDAction, LagosRadarContact } from './LagosHUD';
 import { LagosClipRecorder } from './LagosClipRecorder';
 import { PossessableController } from './PossessableController';
@@ -45,6 +46,19 @@ interface ActiveRobbery
 	elapsed: number;
 }
 
+interface ActiveVehicleRepair
+{
+	vehicle: Vehicle;
+	elapsed: number;
+}
+
+interface VehicleCollisionEvent
+{
+	contact?: {
+		getImpactVelocityAlongNormal(): number;
+	};
+}
+
 const MAX_WANTED_STARS = 5;
 
 export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
@@ -68,12 +82,33 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 	private npcAssetPaths: string[] = [];
 	private interactionPrompts: { [source: string]: string } = {};
 	private activeRobbery?: ActiveRobbery;
+	private activeVehicleRepair?: ActiveVehicleRepair;
+	private repairKeyHeld: boolean = false;
+	private combatMode: boolean = false;
+	private combatDefenseStartedAt: number = 0;
+	private combatAnimationSeconds: number = 0;
+	private combatAttackCooldown: number = 0;
+	private combatComboIndex: number = 0;
+	private combatReactionTimers: Map<Character, number> = new Map();
 	private plantedEvidenceTarget?: Character;
 	private robberyCooldowns: { [siteId: string]: number } = {};
 	private robberyPromptSeconds: number = 0;
 	private pursuitResponseStars: number = -1;
 	private wantedHideSeconds: number = 0;
+	private wantedUnseenSeconds: number = 0;
+	private wantedLastSeenPosition: THREE.Vector3 = new THREE.Vector3();
 	private wantedResponseSuppressed: boolean = false;
+	private flooded: boolean = false;
+	private floodCenter?: THREE.Vector3;
+	private trackedCrashVehicle?: Vehicle;
+	private crashCooldownSeconds: number = 0;
+	private justicePanel?: HTMLDivElement;
+	private justiceDetail?: HTMLDivElement;
+	private inCourt: boolean = false;
+	private inPrison: boolean = false;
+	private prisonSeconds: number = 0;
+	private arrestedWantedStars: number = 0;
+	private justicePreviousTimeScale: number = 1;
 	private radarContacts: LagosRadarContact[] = [];
 	private radarRefreshSeconds: number = 0;
 	private progressSaveSeconds: number = 0;
@@ -83,6 +118,32 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 	private landmarkName: string = 'No named landmark nearby';
 	private radarPosition: THREE.Vector3 = new THREE.Vector3();
 	private radarTargetPosition: THREE.Vector3 = new THREE.Vector3();
+	private readonly onPlayerVehicleCollision = (event: VehicleCollisionEvent): void =>
+	{
+		if (this.crashCooldownSeconds > 0 || event.contact === undefined)
+		{
+			return;
+		}
+		const impactSpeed = Math.abs(event.contact.getImpactVelocityAlongNormal());
+		if (impactSpeed < 9)
+		{
+			return;
+		}
+		this.crashCooldownSeconds = 2.5;
+		this.applyInjury(
+			Math.min(45, Math.round((impactSpeed - 7) * 3)),
+			'Vehicle crash'
+		);
+	};
+	private readonly onCombatMouseDown = (event: MouseEvent): void =>
+	{
+		if (!this.combatMode || event.button !== 0 || !this.canPlayerFight())
+		{
+			return;
+		}
+		event.preventDefault();
+		this.performMeleeAttack();
+	};
 	private npcDefinitions: NPCDefinition[] = [
 		{ archetype: 'Hawker', offsetRight: -6, offsetForward: 4, color: 0xe87528 },
 		{ archetype: 'Conductor', offsetRight: -3, offsetForward: 8, color: 0xf2c400 },
@@ -98,6 +159,9 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 		this.life = life;
 		this.hud = new LagosHUD(enabled);
 		this.hud.setActionHandler((action) => this.onHudAction(action));
+		this.hud.setCombatAttackHandler(() => this.performMeleeAttack());
+		this.hud.setCombatDefenseHandler((pressed) => this.onCombatDefenseInput(pressed));
+		world.renderer.domElement.addEventListener('mousedown', this.onCombatMouseDown);
 		this.clipRecorder = new LagosClipRecorder(
 			world.renderer.domElement,
 			(recording) => this.hud.setClipRecording(recording),
@@ -118,6 +182,8 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 		);
 		if (enabled)
 		{
+			document.addEventListener('keydown', this.onRepairKeyDown, true);
+			document.addEventListener('keyup', this.onRepairKeyUp, true);
 			document.addEventListener('keydown', (event) => this.onKeyDown(event), false);
 			world.registerUpdatable(this);
 		}
@@ -201,7 +267,10 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 		{
 			this.updateGrip(timeStep);
 		}
+		this.updatePlayerCrashTracking(unscaledTimeStep);
+		this.updateCombatAnimations(unscaledTimeStep);
 		this.updateWantedPursuit(timeStep);
+		this.updateJustice(unscaledTimeStep);
 		if (this.life !== undefined)
 		{
 			this.life.updateNeeds(timeStep);
@@ -217,13 +286,28 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 				// and energy. Only a truly empty bar (critical zero) gently drains speed.
 				const hungerPenalty = this.life.hunger <= 2 ? 0.88 : 1;
 				const energyPenalty = this.life.energy <= 2 ? 0.9 : 1;
-				const targetSpeed = this.playerBaseMoveSpeed * Math.min(hungerPenalty, energyPenalty);
+				const weatherPenalty = this.isInFloodZone(
+					this.player.getWorldPosition(new THREE.Vector3())
+				) ? 0.72 : 1;
+				const targetSpeed = this.playerBaseMoveSpeed *
+					Math.min(hungerPenalty, energyPenalty) * weatherPenalty;
 				this.player.moveSpeed += (targetSpeed - this.player.moveSpeed) *
 					Math.min(1, timeStep * 2);
 			}
 		}
 
 		const receiver = this.world.inputManager.inputReceiver;
+		if (this.combatMode &&
+			(receiver !== this.player || this.player.controlledObject !== undefined))
+		{
+			this.setCombatMode(false);
+		}
+		if (receiver instanceof Vehicle && this.isInFloodZone(receiver.position))
+		{
+			const drag = Math.max(0, 1 - timeStep * 0.48);
+			receiver.collision.velocity.x *= drag;
+			receiver.collision.velocity.z *= drag;
+		}
 		if (receiver instanceof THREE.Object3D && this.world.billboardAdManager !== undefined)
 		{
 			this.world.billboardAdManager.setActiveObject(receiver);
@@ -307,6 +391,7 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 			'evidence'
 		);
 		this.updateRobbery(timeStep);
+		this.updateVehicleRepair(timeStep);
 	}
 
 	public setNPCAssetPaths(paths: string[]): void
@@ -335,6 +420,13 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 		}
 
 		this.activeRobbery = undefined;
+		this.activeVehicleRepair = undefined;
+		this.repairKeyHeld = false;
+		this.combatMode = false;
+		this.combatDefenseStartedAt = 0;
+		this.combatAnimationSeconds = 0;
+		this.combatReactionTimers.clear();
+		this.hud.setCombatMode(false);
 		if (this.plantedEvidenceTarget !== undefined)
 		{
 			delete this.plantedEvidenceTarget.userData.plantedEvidence;
@@ -403,6 +495,7 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 			vehicle: 3,
 			body_swap: 3.5,
 			robbery: 4,
+			repair: 4.2,
 			evidence: 4.5
 		};
 		let selected = '';
@@ -452,9 +545,183 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 				this.notify('Pocket inventory is a visual reference only; item storage is not implemented.');
 				return;
 			case 'weapons':
-			case 'combat':
-				this.notify('Combat and weapon loadouts are not implemented in this build.');
+				this.notify('Weapon loadouts are not implemented in this build.');
 				return;
+			case 'combat':
+				this.setCombatMode(!this.combatMode);
+				return;
+		}
+	}
+
+	private setCombatMode(active: boolean): void
+	{
+		if (active && !this.canPlayerFight())
+		{
+			this.notify('Step out of the vehicle before fighting.');
+			return;
+		}
+		this.combatMode = active;
+		this.hud.setCombatMode(active);
+		this.notify(active ?
+			'Fight mode ready: left-click or tap PUNCH for a combo; hold Q or DEFEND to block, tap to dodge.' :
+			'Fight mode off.');
+	}
+
+	private canPlayerFight(): boolean
+	{
+		return this.player !== undefined &&
+			this.world.inputManager.inputReceiver === this.player &&
+			this.player.controlledObject === undefined &&
+			this.player.occupyingSeat === null &&
+			!this.inCourt && !this.inPrison &&
+			(this.world.smartphone === undefined || !this.world.smartphone.isOpen()) &&
+			(this.world.pauseMenu === undefined || !this.world.pauseMenu.isOpen());
+	}
+
+	private performMeleeAttack(): void
+	{
+		if (!this.combatMode || !this.canPlayerFight() || this.combatAttackCooldown > 0)
+		{
+			return;
+		}
+		const attacks = ['punch_left', 'punch_right', 'kick_left', 'kick_right'];
+		const attack = attacks[this.combatComboIndex % attacks.length];
+		this.combatComboIndex += 1;
+		this.combatAttackCooldown = attack.indexOf('kick_') === 0 ? 0.58 : 0.38;
+		this.playCombatAnimation(this.player, attack);
+
+		const position = this.player.getWorldPosition(new THREE.Vector3());
+		let nearest: Character | undefined;
+		let nearestDistance = 1.75;
+		this.world.characters.forEach((character) =>
+		{
+			if (character === this.player || character.userData.busPassenger === true ||
+				character.occupyingSeat !== null)
+			{
+				return;
+			}
+			const targetPosition = character.getWorldPosition(new THREE.Vector3());
+			if (Math.abs(targetPosition.y - position.y) > 1)
+			{
+				return;
+			}
+			const distance = targetPosition.distanceTo(position);
+			if (distance < nearestDistance)
+			{
+				nearest = character;
+				nearestDistance = distance;
+			}
+		});
+
+		if (nearest === undefined)
+		{
+			return;
+		}
+		this.playCombatAnimation(nearest, 'hit_react');
+		const lastReport = Number(nearest.userData.lastMeleeWantedAt || 0);
+		if (Date.now() - lastReport >= 12000)
+		{
+			nearest.userData.lastMeleeWantedAt = Date.now();
+			this.reportWantedAction();
+			this.world.lagosPedestrianManager.panicNearby(position, 18);
+			this.notify('Street fight hit landed. Wanted: ' + this.wantedStars + '/5.');
+		}
+		const reaction = THREE.AnimationClip.findByName(nearest.animations, 'hit_react');
+		if (reaction !== null && reaction.tracks.length > 0)
+		{
+			this.combatReactionTimers.set(nearest, reaction.duration);
+		}
+	}
+
+	private onCombatDefenseInput(pressed: boolean): void
+	{
+		if (!pressed)
+		{
+			if (this.combatDefenseStartedAt === 0)
+			{
+				return;
+			}
+			const heldSeconds = (performance.now() - this.combatDefenseStartedAt) / 1000;
+			this.combatDefenseStartedAt = 0;
+			if (!this.combatMode || !this.canPlayerFight())
+			{
+				this.resetCombatAnimation();
+				return;
+			}
+			if (heldSeconds < 0.22)
+			{
+				this.playCombatAnimation(this.player, 'dodge');
+				const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.player.quaternion);
+				const direction = this.combatComboIndex % 2 === 0 ? 1 : -1;
+				const velocity = this.player.characterCapsule.body.velocity;
+				velocity.x += right.x * direction * 2.4;
+				velocity.z += right.z * direction * 2.4;
+			}
+			else
+			{
+				this.resetCombatAnimation();
+			}
+			return;
+		}
+		if (!this.combatMode || !this.canPlayerFight() || this.combatDefenseStartedAt !== 0)
+		{
+			return;
+		}
+		this.combatDefenseStartedAt = performance.now();
+		this.combatAnimationSeconds = 0;
+		this.playCombatAnimation(this.player, 'block');
+	}
+
+	private playCombatAnimation(character: Character, name: string): void
+	{
+		const clip = THREE.AnimationClip.findByName(character.animations, name);
+		if (clip === null || clip.tracks.length === 0)
+		{
+			return;
+		}
+		const duration = character.setAnimation(name, 0.06);
+		if (character === this.player)
+		{
+			this.combatAnimationSeconds = duration;
+		}
+	}
+
+	private updateCombatAnimations(timeStep: number): void
+	{
+		this.combatAttackCooldown = Math.max(0, this.combatAttackCooldown - timeStep);
+		this.combatReactionTimers.forEach((remaining, character) =>
+		{
+			const next = remaining - timeStep;
+			if (next <= 0 || this.world.characters.indexOf(character) === -1)
+			{
+				this.combatReactionTimers.delete(character);
+				if (this.world.characters.indexOf(character) !== -1)
+				{
+					character.charState.onInputChange();
+				}
+			}
+			else
+			{
+				this.combatReactionTimers.set(character, next);
+			}
+		});
+		if (this.combatAnimationSeconds <= 0 || this.combatDefenseStartedAt !== 0)
+		{
+			return;
+		}
+		this.combatAnimationSeconds = Math.max(0, this.combatAnimationSeconds - timeStep);
+		if (this.combatAnimationSeconds === 0 && this.player !== undefined)
+		{
+			this.resetCombatAnimation();
+		}
+	}
+
+	private resetCombatAnimation(): void
+	{
+		this.combatAnimationSeconds = 0;
+		if (this.player !== undefined && this.canPlayerFight())
+		{
+			this.player.charState.onInputChange();
 		}
 	}
 
@@ -498,7 +765,14 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 	{
 		this.wantedStars = Math.min(MAX_WANTED_STARS, this.wantedStars + 1);
 		this.wantedHideSeconds = 0;
+		this.wantedUnseenSeconds = 0;
 		this.wantedResponseSuppressed = false;
+		if (this.player !== undefined)
+		{
+			this.wantedLastSeenPosition.copy(
+				this.player.getWorldPosition(new THREE.Vector3())
+			);
+		}
 		if (this.life !== undefined)
 		{
 			this.life.setWantedStars(this.wantedStars);
@@ -518,6 +792,12 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 			);
 		}
 		this.notify('Vehicle theft reported — Pepper wanted level increased.');
+	}
+
+	public setFlooded(flooded: boolean, position?: THREE.Vector3): void
+	{
+		this.flooded = flooded;
+		this.floodCenter = flooded && position !== undefined ? position.clone() : undefined;
 	}
 
 	public notify(message: string, durationMs?: number): void
@@ -835,6 +1115,66 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 			this.wantedResponseSuppressed = false;
 			this.pursuitResponseStars = -1;
 		}
+		if (this.wantedStars > 0)
+		{
+			const playerPosition = this.player.getWorldPosition(new THREE.Vector3());
+			const walkingOfficerSight = this.world.characters.some((character) =>
+				character.userData.archetype === 'Police' &&
+				character.userData.archetype !== undefined &&
+				character.getWorldPosition(new THREE.Vector3())
+					.distanceToSquared(playerPosition) <= 38 * 38
+			);
+			const pursuingVehicleSight = this.world.vehicles.some((vehicle) =>
+				vehicle.userData.policePursuit === true &&
+				vehicle.getWorldPosition(new THREE.Vector3())
+					.distanceToSquared(playerPosition) <= 55 * 55
+			);
+			const hasPoliceSight = walkingOfficerSight || pursuingVehicleSight;
+			this.world.characters.filter((character) =>
+				character.userData.archetype === 'Police' &&
+				character.behaviour instanceof LagosPolicePursuit
+			).forEach((character) =>
+			{
+				const pursuit = character.behaviour as LagosPolicePursuit;
+				if (hasPoliceSight)
+				{
+					pursuit.clearSearchPosition();
+				}
+				else
+				{
+					pursuit.setSearchPosition(this.wantedLastSeenPosition);
+				}
+			});
+			if (hasPoliceSight)
+			{
+				this.wantedUnseenSeconds = 0;
+				this.wantedLastSeenPosition.copy(playerPosition);
+			}
+			else
+			{
+				this.wantedUnseenSeconds += timeStep;
+				const cooldownSeconds = Math.max(24, 42 - this.wantedStars * 4);
+				if (this.wantedUnseenSeconds >= cooldownSeconds)
+				{
+					this.wantedUnseenSeconds = 0;
+					this.wantedStars = Math.max(0, this.wantedStars - 1);
+					if (this.life !== undefined)
+					{
+						this.life.setWantedStars(this.wantedStars);
+					}
+					this.notify(this.wantedStars === 0 ?
+						'You broke contact with Lagos Police. Heat cleared.' :
+						'You broke contact with Lagos Police. Heat: ' +
+							this.wantedStars + '/5.');
+					if (this.wantedStars === 0)
+					{
+						this.wantedResponseSuppressed = false;
+						this.pursuitResponseStars = -1;
+						this.world.lagosTrafficManager.setPoliceResponse(0);
+					}
+				}
+			}
+		}
 		if (this.pursuitResponseStars !== this.wantedStars)
 		{
 			this.pursuitResponseStars = this.wantedStars;
@@ -866,6 +1206,19 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 				this.player,
 				this.world.lagosTrafficManager
 			));
+		}
+		const nearbyPursuingOfficer = this.world.characters.filter((character) =>
+			character.userData.archetype === 'Police' &&
+			character.behaviour instanceof LagosPolicePursuit
+		).some((officer) =>
+			officer.getWorldPosition(new THREE.Vector3())
+				.distanceTo(this.player.getWorldPosition(new THREE.Vector3())) <= 2.6
+		);
+		if (!this.inCourt && !this.inPrison && nearbyPursuingOfficer &&
+			this.world.inputManager.inputReceiver === this.player &&
+			this.player.controlledObject === undefined)
+		{
+			this.beginCourtTrial();
 		}
 	}
 
@@ -1009,6 +1362,12 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 		{
 			return;
 		}
+		if (this.inCourt || this.inPrison)
+		{
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			return;
+		}
 		if (event.code === 'KeyC' && this.tryPlantEvidence(event))
 		{
 			return;
@@ -1072,6 +1431,110 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 			return;
 		}
 		this.tryPickpocket(event);
+	}
+
+	private readonly onRepairKeyDown = (event: KeyboardEvent): void =>
+	{
+		if (event.code !== 'KeyJ' || event.repeat || this.isTypingTarget(event.target) ||
+			this.inCourt || this.inPrison || this.player === undefined ||
+			this.world.inputManager.inputReceiver !== this.player ||
+			this.player.controlledObject !== undefined ||
+			(this.world.smartphone !== undefined && this.world.smartphone.isOpen()) ||
+			(this.world.pauseMenu !== undefined && this.world.pauseMenu.isOpen()))
+		{
+			return;
+		}
+
+		const position = this.player.getWorldPosition(new THREE.Vector3());
+		const vehicle = this.world.lagosTrafficManager.getRepairableVehicle(position, 4.5);
+		if (vehicle === undefined)
+		{
+			return;
+		}
+
+		event.preventDefault();
+		event.stopImmediatePropagation();
+		this.repairKeyHeld = true;
+		this.activeVehicleRepair = { vehicle, elapsed: 0 };
+		this.notify('Repair started. Stay beside the stalled Danfo or Keke and hold J.');
+	};
+
+	private readonly onRepairKeyUp = (event: KeyboardEvent): void =>
+	{
+		if (event.code !== 'KeyJ' || !this.repairKeyHeld)
+		{
+			return;
+		}
+		event.preventDefault();
+		event.stopImmediatePropagation();
+		this.repairKeyHeld = false;
+	};
+
+	private updateVehicleRepair(timeStep: number): void
+	{
+		const canRepair = this.player !== undefined &&
+			this.world.inputManager.inputReceiver === this.player &&
+			this.player.controlledObject === undefined &&
+			!this.inCourt && !this.inPrison &&
+			(this.world.smartphone === undefined || !this.world.smartphone.isOpen()) &&
+			(this.world.pauseMenu === undefined || !this.world.pauseMenu.isOpen());
+		const position = canRepair ?
+			this.player.getWorldPosition(new THREE.Vector3()) : undefined;
+		const nearbyVehicle = position === undefined ? undefined :
+			this.world.lagosTrafficManager.getRepairableVehicle(position, 4.5);
+		const repair = this.activeVehicleRepair;
+
+		if (repair !== undefined)
+		{
+			if (!this.repairKeyHeld || nearbyVehicle !== repair.vehicle)
+			{
+				this.activeVehicleRepair = undefined;
+				if (this.repairKeyHeld)
+				{
+					this.repairKeyHeld = false;
+					this.notify('Repair interrupted. Stay beside the stalled vehicle.');
+				}
+			}
+			else
+			{
+				repair.elapsed += timeStep;
+				const progress = Math.min(100, Math.floor(repair.elapsed / 4 * 100));
+				this.setInteractionPrompt(
+					'Roadside repair · ' + progress + '% · keep holding J',
+					'repair'
+				);
+				if (repair.elapsed >= 4)
+				{
+					const repaired = this.world.lagosTrafficManager.repairTrafficVehicle(
+						repair.vehicle
+					);
+					this.activeVehicleRepair = undefined;
+					this.repairKeyHeld = false;
+					if (repaired)
+					{
+						const reward = 850;
+						if (this.life !== undefined)
+						{
+							this.life.earn(reward);
+							this.life.saveProgress();
+						}
+						else
+						{
+							this.fallbackWallet += reward;
+						}
+						this.notify('Danfo don start! Roadside repair earned ₦' + reward + '.');
+					}
+				}
+				return;
+			}
+		}
+
+		this.setInteractionPrompt(
+			nearbyVehicle === undefined ? '' :
+				'[J] Hold to sell-fix stalled ' +
+					(nearbyVehicle instanceof KekeNapep ? 'Keke' : 'Danfo'),
+			'repair'
+		);
 	}
 
 	private tryPlantEvidence(event: KeyboardEvent): boolean
@@ -1396,6 +1859,64 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 		}
 	}
 
+	private updatePlayerCrashTracking(timeStep: number): void
+	{
+		this.crashCooldownSeconds = Math.max(0, this.crashCooldownSeconds - timeStep);
+		const receiver = this.world.inputManager.inputReceiver;
+		let vehicle: Vehicle | undefined;
+		if (receiver instanceof Vehicle)
+		{
+			vehicle = receiver;
+		}
+		else if (receiver instanceof Character)
+		{
+			const seatVehicle = receiver.occupyingSeat?.vehicle;
+			if (seatVehicle instanceof Vehicle)
+			{
+				vehicle = seatVehicle;
+			}
+			else if (receiver.controlledObject instanceof Vehicle)
+			{
+				vehicle = receiver.controlledObject;
+			}
+		}
+		if (vehicle === undefined && this.hitch !== undefined)
+		{
+			vehicle = this.hitch.bus;
+		}
+		if (vehicle === this.trackedCrashVehicle)
+		{
+			return;
+		}
+		if (this.trackedCrashVehicle !== undefined)
+		{
+			this.trackedCrashVehicle.collision.removeEventListener(
+				'collide',
+				this.onPlayerVehicleCollision
+			);
+		}
+		this.trackedCrashVehicle = vehicle;
+		if (vehicle !== undefined)
+		{
+			vehicle.collision.addEventListener('collide', this.onPlayerVehicleCollision);
+		}
+	}
+
+	private isInFloodZone(position: THREE.Vector3): boolean
+	{
+		if (!this.flooded)
+		{
+			return false;
+		}
+		if (this.floodCenter === undefined)
+		{
+			return true;
+		}
+		const dx = position.x - this.floodCenter.x;
+		const dz = position.z - this.floodCenter.z;
+		return dx * dx + dz * dz <= 13 * 13;
+	}
+
 	private detachFromBus(fell: boolean): void
 	{
 		const hitch = this.hitch;
@@ -1419,6 +1940,275 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 		character.setPhysicsEnabled(true);
 		this.hitch = undefined;
 		this.notify(fell ? 'Grip lost — you fell from the Danfo.' : 'You let go of the Danfo.');
+		if (fell)
+		{
+			this.applyInjury(35, 'Danfo fall');
+		}
+	}
+
+	public applyInjury(amount: number, source: string): void
+	{
+		if (this.life === undefined)
+		{
+			return;
+		}
+		this.life.applyInjury(amount);
+		if (this.life.health <= 0)
+		{
+			this.life.addMedicalDebt(2500);
+			this.life.restoreHealth(65);
+			this.notify(
+				'You wake at a Public Clinic after ' + source +
+				' · treatment billed ₦2,500. Chemists and clinics can treat injuries.'
+			);
+			return;
+		}
+		this.notify(source + ' caused an injury · health ' +
+			Math.round(this.life.health) + '/100.');
+	}
+
+	private beginCourtTrial(): void
+	{
+		this.inCourt = true;
+		this.arrestedWantedStars = this.wantedStars;
+		this.justicePreviousTimeScale = this.world.timeScaleTarget > 0.05 ?
+			this.world.timeScaleTarget : 1;
+		this.wantedStars = 0;
+		this.pursuitResponseStars = -1;
+		this.wantedResponseSuppressed = false;
+		this.world.lagosTrafficManager.setPoliceResponse(0);
+		if (this.life !== undefined)
+		{
+			this.life.setWantedStars(0);
+		}
+		this.world.inputManager.setInputReceiver(this.world.cameraOperator);
+		this.world.setTimeScale(0);
+		this.showCourtPanel();
+	}
+
+	private showCourtPanel(): void
+	{
+		this.createJusticePanel(
+			'LOCAL COURT · CASE HEARING',
+			'You were arrested with ' + this.arrestedWantedStars +
+				' wanted star(s). Choose how to answer the charge.'
+		);
+		if (this.plantedEvidenceTarget !== undefined)
+		{
+			this.addJusticeButton('Present planted evidence · contest the charge', () =>
+			{
+				delete this.plantedEvidenceTarget.userData.plantedEvidence;
+				this.plantedEvidenceTarget = undefined;
+				this.resolveCourt('Evidence was accepted. The charge is dismissed.');
+			});
+		}
+		this.addJusticeButton('Contest charge · reputation and wanted level affect the ruling', () =>
+		{
+			const standing = this.life === undefined ? 0 :
+				this.life.charisma + this.life.respect;
+			if (this.arrestedWantedStars <= 2 || standing >= this.arrestedWantedStars * 3)
+			{
+				this.resolveCourt('The court dismissed the charge after your defence.');
+			}
+			else
+			{
+				this.startPrisonSentence();
+			}
+		});
+		this.addJusticeButton('Attempt jury tampering · ₦25,000', () =>
+		{
+			if (!this.spendWallet(25000))
+			{
+				this.notify('You need ₦25,000 to attempt jury tampering.');
+				return;
+			}
+			this.resolveCourt('The jury was compromised. The case is dismissed.');
+		});
+		this.addJusticeButton('Bribe the arresting officer · ₦15,000', () =>
+		{
+			if (!this.spendWallet(15000))
+			{
+				this.notify('You need ₦15,000 to attempt an officer bribe.');
+				return;
+			}
+			this.resolveCourt('The officer accepted a bribe. You were released.');
+		});
+		this.addJusticeButton('Plead guilty · serve sentence', () =>
+			this.startPrisonSentence()
+		);
+	}
+
+	private startPrisonSentence(): void
+	{
+		this.inCourt = false;
+		this.inPrison = true;
+		this.prisonSeconds = 25 + this.arrestedWantedStars * 12;
+		this.world.setTimeScale(1);
+		this.createJusticePanel(
+			'DETENTION · KIRIKIRI HOLDING PERIOD',
+			'Sentence remaining: ' + Math.ceil(this.prisonSeconds) +
+				' seconds. Bail and an escape attempt are available.'
+		);
+		this.addJusticeButton('Pay bail · ₦25,000', () =>
+		{
+			if (!this.spendWallet(25000))
+			{
+				this.notify('You need ₦25,000 to post bail.');
+				return;
+			}
+			this.releaseFromJustice('Bail posted. You are out, but the case stays on your record.');
+		});
+		this.addJusticeButton('Attempt the escape route', () =>
+		{
+			const standing = this.life === undefined ? 0 :
+				this.life.charisma + this.life.respect;
+			if (standing >= 3)
+			{
+				this.wantedStars = Math.min(MAX_WANTED_STARS, 2);
+				if (this.life !== undefined)
+				{
+					this.life.setWantedStars(this.wantedStars);
+				}
+				this.releaseFromJustice('Escape route worked. Police are searching again.');
+			}
+			else
+			{
+				this.prisonSeconds += 20;
+				this.createJusticePanel(
+					'ESCAPE ATTEMPT FAILED',
+					'The route was blocked. 20 seconds were added to your sentence.'
+				);
+				this.addPrisonActions();
+			}
+		});
+	}
+
+	private addPrisonActions(): void
+	{
+		this.addJusticeButton('Pay bail · ₦25,000', () =>
+		{
+			if (!this.spendWallet(25000))
+			{
+				this.notify('You need ₦25,000 to post bail.');
+				return;
+			}
+			this.releaseFromJustice('Bail posted. You are out, but the case stays on your record.');
+		});
+		this.addJusticeButton('Attempt the escape route', () =>
+		{
+			const standing = this.life === undefined ? 0 :
+				this.life.charisma + this.life.respect;
+			if (standing >= 3)
+			{
+				this.wantedStars = Math.min(MAX_WANTED_STARS, 2);
+				if (this.life !== undefined)
+				{
+					this.life.setWantedStars(this.wantedStars);
+				}
+				this.releaseFromJustice('Escape route worked. Police are searching again.');
+			}
+			else
+			{
+				this.prisonSeconds += 20;
+				this.notify('Escape failed. 20 seconds were added to the sentence.');
+			}
+		});
+	}
+
+	private updateJustice(unscaledTimeStep: number): void
+	{
+		if (!this.inPrison)
+		{
+			return;
+		}
+		this.prisonSeconds = Math.max(0, this.prisonSeconds - unscaledTimeStep);
+		if (this.prisonSeconds <= 0)
+		{
+			this.releaseFromJustice('Time served. You have been released from detention.');
+			return;
+		}
+		if (this.justiceDetail !== undefined)
+		{
+			this.justiceDetail.textContent =
+				'Sentence remaining: ' + Math.ceil(this.prisonSeconds) +
+				' seconds. Bail and an escape attempt are available.';
+		}
+	}
+
+	private resolveCourt(message: string): void
+	{
+		this.inCourt = false;
+		this.releaseFromJustice(message);
+	}
+
+	private releaseFromJustice(message: string): void
+	{
+		this.inCourt = false;
+		this.inPrison = false;
+		this.prisonSeconds = 0;
+		if (this.justicePanel !== undefined)
+		{
+			this.justicePanel.style.display = 'none';
+		}
+		this.world.setTimeScale(this.justicePreviousTimeScale);
+		if (this.player !== undefined)
+		{
+			this.world.inputManager.setInputReceiver(this.player);
+		}
+		this.notify(message);
+	}
+
+	private createJusticePanel(title: string, detail: string): void
+	{
+		if (this.justicePanel === undefined)
+		{
+			this.justicePanel = document.createElement('div');
+			this.justicePanel.style.cssText =
+				'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20000;' +
+				'width:min(440px,calc(100vw - 28px));padding:20px;box-sizing:border-box;' +
+				'color:#f5f0e8;background:rgba(15,20,24,.97);border:1px solid rgba(220,185,112,.8);' +
+				'border-radius:8px;box-shadow:0 20px 70px rgba(0,0,0,.7);font:13px/1.5 Arial,sans-serif';
+			document.body.appendChild(this.justicePanel);
+		}
+		while (this.justicePanel.firstChild !== null)
+		{
+			this.justicePanel.removeChild(this.justicePanel.firstChild);
+		}
+		const heading = document.createElement('strong');
+		heading.textContent = title;
+		heading.style.cssText = 'display:block;color:#f0d48c;margin-bottom:8px;letter-spacing:.5px';
+		this.justicePanel.appendChild(heading);
+		this.justiceDetail = document.createElement('div');
+		this.justiceDetail.textContent = detail;
+		this.justicePanel.appendChild(this.justiceDetail);
+		this.justicePanel.style.display = 'block';
+	}
+
+	private addJusticeButton(label: string, action: () => void): void
+	{
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.textContent = label;
+		button.style.cssText =
+			'display:block;width:100%;margin-top:8px;padding:9px;color:#f5f0e8;' +
+			'background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);' +
+			'border-radius:6px;cursor:pointer;text-align:left';
+		button.addEventListener('click', action);
+		this.justicePanel.appendChild(button);
+	}
+
+	private spendWallet(amount: number): boolean
+	{
+		if (this.life !== undefined)
+		{
+			return this.life.spend(amount);
+		}
+		if (this.fallbackWallet < amount)
+		{
+			return false;
+		}
+		this.fallbackWallet -= amount;
+		return true;
 	}
 
 	private isTypingTarget(target: EventTarget): boolean

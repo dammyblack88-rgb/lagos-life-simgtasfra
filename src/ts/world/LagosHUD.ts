@@ -77,11 +77,17 @@ export class LagosHUD
 	private actionWheel: HTMLDivElement;
 	private actionToggle: HTMLButtonElement;
 	private clipRecordButton: HTMLButtonElement;
+	private combatAttackButton: HTMLButtonElement;
+	private combatDefenseButton: HTMLButtonElement;
 	private actionHandler: (action: LagosHUDAction) => void = () => undefined;
 	private clipRecordHandler: () => void = () => undefined;
+	private combatAttackHandler: () => void = () => undefined;
+	private combatDefenseHandler: (pressed: boolean) => void = () => undefined;
 	private visible: boolean;
 	private hudExpanded: boolean = true;
 	private cutsceneMode: boolean = false;
+	private combatMode: boolean = false;
+	private combatDefensePressed: boolean = false;
 	private lastRadarDraw: number = 0;
 	private lastClockMinute: number = -1;
 	private subtitleTimeout: number;
@@ -339,6 +345,35 @@ export class LagosHUD
 			'border:1px solid rgba(230,197,107,.7);border-radius:18px;font:700 10px Arial,sans-serif;' +
 			'letter-spacing:.8px;cursor:pointer;pointer-events:auto';
 		this.actionToggle.addEventListener('click', () => this.toggleActionWheel());
+		this.combatAttackButton = document.createElement('button');
+		this.combatAttackButton.type = 'button';
+		this.combatAttackButton.textContent = 'PUNCH / COMBO';
+		this.combatAttackButton.style.cssText =
+			'min-width:118px;padding:9px 12px;color:#f5f0e8;background:rgba(8,13,15,.92);' +
+			'border:1px solid rgba(230,197,107,.7);border-radius:18px;font:700 10px Arial,sans-serif;' +
+			'letter-spacing:.5px;cursor:pointer;pointer-events:auto;display:none';
+		this.combatAttackButton.addEventListener('click', () => this.combatAttackHandler());
+		this.combatDefenseButton = document.createElement('button');
+		this.combatDefenseButton.type = 'button';
+		this.combatDefenseButton.textContent = 'HOLD DEFEND · Q';
+		this.combatDefenseButton.style.cssText =
+			'min-width:118px;padding:9px 12px;color:#f5f0e8;background:rgba(8,13,15,.92);' +
+			'border:1px solid rgba(230,197,107,.7);border-radius:18px;font:700 10px Arial,sans-serif;' +
+			'letter-spacing:.5px;cursor:pointer;pointer-events:auto;display:none;touch-action:none';
+		this.combatDefenseButton.addEventListener('pointerdown', (event) =>
+		{
+			event.preventDefault();
+			this.setCombatDefensePressed(true);
+		});
+		this.combatDefenseButton.addEventListener('pointerup', () =>
+			this.setCombatDefensePressed(false));
+		this.combatDefenseButton.addEventListener('pointercancel', () =>
+			this.setCombatDefensePressed(false));
+		this.combatDefenseButton.addEventListener('lostpointercapture', () =>
+			this.setCombatDefensePressed(false));
+		window.addEventListener('pointerup', () => this.setCombatDefensePressed(false));
+		window.addEventListener('pointercancel', () => this.setCombatDefensePressed(false));
+		window.addEventListener('blur', () => this.setCombatDefensePressed(false));
 		this.clipRecordButton = document.createElement('button');
 		this.clipRecordButton.type = 'button';
 		this.clipRecordButton.textContent = 'RECORD CLIP';
@@ -351,6 +386,8 @@ export class LagosHUD
 			'letter-spacing:.5px;cursor:pointer;pointer-events:auto';
 		this.clipRecordButton.addEventListener('click', () => this.clipRecordHandler());
 		this.actionRoot.appendChild(this.actionWheel);
+		this.actionRoot.appendChild(this.combatAttackButton);
+		this.actionRoot.appendChild(this.combatDefenseButton);
 		this.actionRoot.appendChild(this.clipRecordButton);
 		this.actionRoot.appendChild(this.actionToggle);
 		document.body.appendChild(this.actionRoot);
@@ -364,12 +401,27 @@ export class LagosHUD
 			if (event.code === 'KeyQ')
 			{
 				event.preventDefault();
-				this.toggleActionWheel();
+				if (this.combatMode)
+				{
+					this.setCombatDefensePressed(true);
+				}
+				else
+				{
+					this.toggleActionWheel();
+				}
 			}
 			else if (event.code === 'Escape' && this.actionWheel.style.display !== 'none')
 			{
 				this.actionWheel.style.display = 'none';
 				this.actionToggle.setAttribute('aria-expanded', 'false');
+			}
+		}, false);
+		document.addEventListener('keyup', (event) =>
+		{
+			if (event.code === 'KeyQ' && this.combatDefensePressed)
+			{
+				event.preventDefault();
+				this.setCombatDefensePressed(false);
 			}
 		}, false);
 
@@ -559,6 +611,31 @@ export class LagosHUD
 		this.actionHandler = handler;
 	}
 
+	public setCombatMode(active: boolean): void
+	{
+		this.combatMode = active;
+		this.actionToggle.textContent = active ? 'FIGHT MODE' : 'ACTIONS  ·  Q';
+		this.combatAttackButton.style.display = active ? 'block' : 'none';
+		this.combatDefenseButton.style.display = active ? 'block' : 'none';
+		this.combatAttackButton.setAttribute('aria-pressed', String(active));
+		this.combatDefenseButton.setAttribute('aria-label',
+			active ? 'Hold to block; tap briefly to dodge' : 'Combat defence unavailable');
+		if (!active)
+		{
+			this.setCombatDefensePressed(false);
+		}
+	}
+
+	public setCombatAttackHandler(handler: () => void): void
+	{
+		this.combatAttackHandler = handler;
+	}
+
+	public setCombatDefenseHandler(handler: (pressed: boolean) => void): void
+	{
+		this.combatDefenseHandler = handler;
+	}
+
 	public setClipRecordHandler(handler: () => void): void
 	{
 		this.clipRecordHandler = handler;
@@ -699,6 +776,17 @@ export class LagosHUD
 		const open = this.actionWheel.style.display === 'none';
 		this.actionWheel.style.display = open ? 'block' : 'none';
 		this.actionToggle.setAttribute('aria-expanded', String(open));
+	}
+
+	private setCombatDefensePressed(pressed: boolean): void
+	{
+		if (pressed === this.combatDefensePressed || (pressed && !this.combatMode))
+		{
+			return;
+		}
+		this.combatDefensePressed = pressed;
+		this.combatDefenseHandler(pressed);
+		this.combatDefenseButton.setAttribute('aria-pressed', String(pressed));
 	}
 
 	private drawRadar(state: LagosHUDState): void

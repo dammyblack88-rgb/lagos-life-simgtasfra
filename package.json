@@ -20,7 +20,7 @@
     "dev": "node tools/with-legacy-openssl.js webpack-dev-server --config webpack.dev.js",
     "prebuild": "node scripts/build-character-manifest.js",
     "build": "node tools/with-legacy-openssl.js webpack --config webpack.prod.js && node tools/with-legacy-openssl.js webpack --config webpack.asset-workshop.js",
-    "assets:build": "node tools/with-legacy-openssl.js webpack --config webpack.asset-workshop.js",
+    "assets:build": "node scripts/build-lagos-mvp-assets.js && node scripts/build-character-manifest.js && node tools/with-legacy-openssl.js webpack --config webpack.asset-workshop.js",
     "prepare:deploy": "node scripts/prepare-deploy.js",
     "map:build-sectors": "node scripts/build-lagos-sector-packs.js",
     "map:install": "node scripts/run-map-install.js"

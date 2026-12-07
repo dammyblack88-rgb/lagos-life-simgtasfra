@@ -1,15 +1,23 @@
 import * as THREE from 'three';
 import { Character } from '../characters/Character';
+import { LagosCharacter } from '../characters/LagosCharacter';
+import { ICharacterAI } from '../interfaces/ICharacterAI';
 import { IUpdatable } from '../interfaces/IUpdatable';
 import { GlobalLifeSystem } from '../lagos/GlobalLifeSystem';
 import { NigerianNeedsSystem } from '../lagos/simulation/NigerianNeedsSystem';
 import { SmartObject } from '../lagos/simulation/SmartObject';
-import { createProceduralHuman } from '../lagos/ProceduralHuman';
+import {
+	createLocomotionClips,
+	createProceduralHuman,
+	withRequiredCharacterAnimations
+} from '../lagos/ProceduralHuman';
 import { LagosRadarContact } from './LagosHUD';
 import { Vehicle } from '../vehicles/Vehicle';
 import { World } from './World';
 
-type StreetActivityKind = 'barber' | 'shop' | 'breakdown' | 'fight' | 'club' | 'fuel_station';
+type StreetActivityKind =
+	'barber' | 'shop' | 'breakdown' | 'fight' | 'club' | 'fuel_station' |
+	'chemist' | 'clinic';
 
 interface StreetActivity
 {
@@ -133,6 +141,52 @@ const streetFoodItems: StreetFoodItem[] = [
 	}
 ];
 
+class MedicalDebtCollectorBehaviour implements ICharacterAI
+{
+	public character: Character;
+
+	private getTarget: () => THREE.Vector3 | undefined;
+	private onConfront: () => void;
+	private alerted: boolean = false;
+	private direction: THREE.Vector3 = new THREE.Vector3();
+	private characterPosition: THREE.Vector3 = new THREE.Vector3();
+
+	constructor(getTarget: () => THREE.Vector3 | undefined, onConfront: () => void)
+	{
+		this.getTarget = getTarget;
+		this.onConfront = onConfront;
+	}
+
+	public update(timeStep: number): void
+	{
+		const target = this.getTarget();
+		if (target === undefined)
+		{
+			this.character.triggerAction('up', false);
+			this.character.triggerAction('run', false);
+			return;
+		}
+		this.character.getWorldPosition(this.characterPosition);
+		this.direction.copy(target).sub(this.characterPosition).setY(0);
+		const distance = this.direction.length();
+		if (distance > 2.4)
+		{
+			this.direction.normalize();
+			this.character.setViewVector(this.direction);
+			this.character.triggerAction('run', distance > 9);
+			this.character.triggerAction('up', true);
+			return;
+		}
+		this.character.triggerAction('run', false);
+		this.character.triggerAction('up', false);
+		if (!this.alerted)
+		{
+			this.alerted = true;
+			this.onConfront();
+		}
+	}
+}
+
 export class LagosStreetLifeAndStory implements IUpdatable
 {
 	public updateOrder: number = 12;
@@ -161,8 +215,12 @@ export class LagosStreetLifeAndStory implements IUpdatable
 	private activeClubExit: THREE.Vector3;
 	private foodPanel: HTMLDivElement;
 	private fuelPanel: HTMLDivElement;
+	private medicalPanel: HTMLDivElement;
 	private fuelQueue: THREE.Group;
 	private fuelShortage: boolean = false;
+	private medicalDebtReminderSeconds: number = 60;
+	private medicalDebtCollector?: LagosCharacter;
+	private medicalDebtCollectorCount: number = 0;
 
 	constructor(
 		world: World,
@@ -195,6 +253,7 @@ export class LagosStreetLifeAndStory implements IUpdatable
 		this.createSharedMaterials();
 		this.createBarberStall();
 		this.createMorningShops();
+		this.createMedicalServices();
 		this.createBreakdown();
 		this.createStreetArgument();
 		this.createNightclubs();
@@ -213,6 +272,24 @@ export class LagosStreetLifeAndStory implements IUpdatable
 	{
 		this.time += unscaledTimeStep;
 		this.updateFuelScarcity();
+		if (this.life.medicalDebtNgn > 0)
+		{
+			this.ensureMedicalDebtCollector();
+			this.medicalDebtReminderSeconds -= unscaledTimeStep;
+			if (this.medicalDebtReminderSeconds <= 0)
+			{
+				this.medicalDebtReminderSeconds = 60;
+				this.notify(
+					'Public Clinic debt collectors are asking around · outstanding ₦' +
+					this.life.medicalDebtNgn.toLocaleString() + '.'
+				);
+			}
+		}
+		else
+		{
+			this.medicalDebtReminderSeconds = 60;
+			this.removeMedicalDebtCollector();
+		}
 		if (this.openingActive && !this.openingStarted)
 		{
 			const receiver = this.world.inputManager.inputReceiver;
@@ -275,7 +352,8 @@ export class LagosStreetLifeAndStory implements IUpdatable
 	public isModalOpen(): boolean
 	{
 		return (this.foodPanel !== undefined && this.foodPanel.style.display !== 'none') ||
-			(this.fuelPanel !== undefined && this.fuelPanel.style.display !== 'none');
+			(this.fuelPanel !== undefined && this.fuelPanel.style.display !== 'none') ||
+			(this.medicalPanel !== undefined && this.medicalPanel.style.display !== 'none');
 	}
 
 	public openNearbyFoodMenu(): void
@@ -308,6 +386,7 @@ export class LagosStreetLifeAndStory implements IUpdatable
 			cream: 0xe1d2b2,
 			red: 0xb83f34,
 			blue: 0x326c91,
+			green: 0x287a4a,
 			neon: 0xeb3c9c,
 			glass: 0x22414b
 		};
@@ -368,6 +447,37 @@ export class LagosStreetLifeAndStory implements IUpdatable
 		);
 		this.addShopProps(second);
 		this.addPerson(second, 'Shopkeeper_Mainland_02', 'Shopkeeper', 1.3, 0, 0.8);
+	}
+
+	private createMedicalServices(): void
+	{
+		const chemist = this.createActivityRoot(
+			'Mainland_Street_Chemist',
+			'chemist',
+			45,
+			79,
+			'[E] Visit chemist · first aid'
+		);
+		this.addBox(chemist, 'Chemist_Kiosk', new THREE.Vector3(3.2, 2.2, 2.4),
+			new THREE.Vector3(0, 1.1, 0), 'cream');
+		this.addBox(chemist, 'Chemist_Sign', new THREE.Vector3(3.3, 0.55, 0.12),
+			new THREE.Vector3(0, 2.45, 1.25), 'green');
+		this.addPerson(chemist, 'Chemist_Attendant', 'Chemist', -1.6, 0, 0.7);
+
+		const clinic = this.createActivityRoot(
+			'Mainland_Public_Clinic',
+			'clinic',
+			88,
+			79,
+			'[E] Visit Public Clinic · treatment and billing'
+		);
+		this.addBox(clinic, 'Clinic_Exterior', new THREE.Vector3(5.2, 2.8, 3.8),
+			new THREE.Vector3(0, 1.4, 0), 'cream');
+		this.addBox(clinic, 'Clinic_Entrance', new THREE.Vector3(1.1, 2.1, 0.18),
+			new THREE.Vector3(0, 1.05, 1.95), 'green');
+		this.addBox(clinic, 'Clinic_Sign', new THREE.Vector3(4.5, 0.55, 0.12),
+			new THREE.Vector3(0, 3.1, 1.95), 'red');
+		this.addPerson(clinic, 'Clinic_Health_Worker', 'Clinic Health Worker', -1.6, 0, 2.2);
 	}
 
 	private createFuelStation(): void
@@ -781,6 +891,10 @@ export class LagosStreetLifeAndStory implements IUpdatable
 			{
 				this.fuelPanel.style.display = 'none';
 			}
+			if (this.medicalPanel !== undefined)
+			{
+				this.medicalPanel.style.display = 'none';
+			}
 			event.preventDefault();
 			return;
 		}
@@ -865,7 +979,10 @@ export class LagosStreetLifeAndStory implements IUpdatable
 			{
 				this.life.chooseGangsterAction();
 				this.world.lagosGameplayManager.reportWantedAction();
-				this.notify('You joined the street fight · Gangster reputation +1 · Wanted +1.');
+				this.world.lagosGameplayManager.applyInjury(15, 'Street fight');
+				this.notify(
+					'You joined the street fight · Gangster reputation +1 · Wanted +1.'
+				);
 			}
 			else
 			{
@@ -905,6 +1022,10 @@ export class LagosStreetLifeAndStory implements IUpdatable
 				break;
 			case 'fuel_station':
 				this.openFuelMenu();
+				break;
+			case 'chemist':
+			case 'clinic':
+				this.openMedicalMenu(activity.kind);
 				break;
 			case 'breakdown':
 				this.life.rewardBreakdownRepair();
@@ -1068,6 +1189,122 @@ export class LagosStreetLifeAndStory implements IUpdatable
 		this.fuelPanel.style.display = 'block';
 	}
 
+	private openMedicalMenu(kind: 'chemist' | 'clinic'): void
+	{
+		if (this.medicalPanel === undefined)
+		{
+			this.medicalPanel = document.createElement('div');
+			this.medicalPanel.style.cssText =
+				'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:15000;' +
+				'width:min(390px,calc(100vw - 28px));padding:18px;box-sizing:border-box;' +
+				'color:#f5f0e8;background:linear-gradient(145deg,rgba(37,49,45,.98),rgba(17,21,21,.98));' +
+				'border:1px solid rgba(126,190,156,.72);border-radius:8px;' +
+				'box-shadow:0 20px 70px rgba(0,0,0,.62);font:13px/1.45 Arial,sans-serif';
+			document.body.appendChild(this.medicalPanel);
+		}
+		while (this.medicalPanel.firstChild !== null)
+		{
+			this.medicalPanel.removeChild(this.medicalPanel.firstChild);
+		}
+		const heading = document.createElement('strong');
+		heading.textContent = kind === 'chemist' ? 'MAINLAND STREET CHEMIST' : 'PUBLIC CLINIC';
+		heading.style.cssText = 'display:block;color:#a8e1bb;margin-bottom:8px;letter-spacing:.5px';
+		this.medicalPanel.appendChild(heading);
+		const status = document.createElement('div');
+		status.textContent =
+			'Health ' + Math.round(this.life.health) + '/100 · Medical debt ₦' +
+			this.life.medicalDebtNgn.toLocaleString();
+		this.medicalPanel.appendChild(status);
+
+		if (kind === 'chemist')
+		{
+			this.medicalPanel.appendChild(this.makeMedicalButton(
+				'Buy first aid · ₦800 · restore up to 30 health',
+				() =>
+				{
+					if (this.life.health >= 100)
+					{
+						this.notify('You are already in good health.');
+					}
+					else if (!this.life.spend(800))
+					{
+						this.notify('You need ₦800 for first aid.');
+					}
+					else
+					{
+						this.life.restoreHealth(30);
+						this.notify('First aid applied · health restored to ' +
+							Math.round(this.life.health) + '/100.');
+						this.openMedicalMenu(kind);
+					}
+				}
+			));
+		}
+		else
+		{
+			this.medicalPanel.appendChild(this.makeMedicalButton(
+				'Admit for treatment · ₦2,500 · restore full health',
+				() =>
+				{
+					if (this.life.health >= 100)
+					{
+						this.notify('The clinic confirms you are already in good health.');
+					}
+					else
+					{
+						if (!this.life.spend(2500))
+						{
+							this.life.addMedicalDebt(2500);
+							this.notify('Clinic treatment billed to your account · debt collectors may follow up.');
+						}
+						else
+						{
+							this.notify('Clinic treatment paid · you are recovering.');
+						}
+						this.life.restoreHealth(100);
+						this.openMedicalMenu(kind);
+					}
+				}
+			));
+		}
+		if (this.life.medicalDebtNgn > 0)
+		{
+			this.medicalPanel.appendChild(this.makeMedicalButton(
+				'Pay outstanding medical debt · ₦' + this.life.medicalDebtNgn.toLocaleString(),
+				() =>
+				{
+					if (this.life.payMedicalDebt())
+					{
+						this.notify('Medical debt cleared.');
+						this.openMedicalMenu(kind);
+					}
+					else
+					{
+						this.notify('You do not have enough Naira to clear the medical debt.');
+					}
+				}
+			));
+		}
+		this.medicalPanel.appendChild(this.makeMedicalButton('Return to the street', () =>
+		{
+			this.medicalPanel.style.display = 'none';
+		}));
+		this.medicalPanel.style.display = 'block';
+	}
+
+	private makeMedicalButton(label: string, action: () => void): HTMLButtonElement
+	{
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.textContent = label;
+		button.style.cssText =
+			'display:block;width:100%;margin-top:8px;padding:9px;color:#e3f0e6;' +
+			'background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.15);' +
+			'border-radius:8px;cursor:pointer;text-align:left';
+		button.addEventListener('click', action);
+		return button;
+	}
+
 	private findNearestActivity(position: THREE.Vector3): StreetActivity
 	{
 		let nearest: StreetActivity;
@@ -1094,6 +1331,61 @@ export class LagosStreetLifeAndStory implements IUpdatable
 			return receiver.getWorldPosition(new THREE.Vector3());
 		}
 		return undefined;
+	}
+
+	private ensureMedicalDebtCollector(): void
+	{
+		if (this.medicalDebtCollector !== undefined)
+		{
+			return;
+		}
+		const playerPosition = this.getPlayerPosition();
+		if (playerPosition === undefined)
+		{
+			return;
+		}
+		this.medicalDebtCollectorCount++;
+		const position = playerPosition.clone().add(new THREE.Vector3(-7, 0, 5));
+		const groundY = this.world.getGroundY(position.x, position.z, playerPosition.y + 3, 8);
+		if (groundY !== undefined)
+		{
+			position.y = groundY;
+		}
+		const collector = new LagosCharacter({
+			scene: createProceduralHuman('Corporate Worker', this.medicalDebtCollectorCount + 40),
+			animations: withRequiredCharacterAnimations(createLocomotionClips())
+		});
+		collector.name = 'Public_Clinic_Debt_Collector_' + this.medicalDebtCollectorCount;
+		collector.userData.archetype = 'Medical Debt Collector';
+		collector.moveSpeed = 1.3;
+		collector.setPosition(position.x, position.y, position.z);
+		collector.setBehaviour(new MedicalDebtCollectorBehaviour(
+			() => this.getPlayerPosition(),
+			() => this.notify(
+				'A clinic debt collector found you · outstanding ₦' +
+				this.life.medicalDebtNgn.toLocaleString() +
+				'. Visit the Public Clinic to settle the bill.'
+			)
+		));
+		this.world.graphicsTierManager.registerAdaptiveMaterials(collector);
+		this.world.add(collector);
+		this.world.lagosGameplayManager.bodySwapController.register(
+			collector,
+			'Medical Debt Collector'
+		);
+		this.medicalDebtCollector = collector;
+	}
+
+	private removeMedicalDebtCollector(): void
+	{
+		const collector = this.medicalDebtCollector;
+		if (collector === undefined)
+		{
+			return;
+		}
+		this.world.lagosGameplayManager.bodySwapController.unregister(collector);
+		this.world.remove(collector);
+		this.medicalDebtCollector = undefined;
 	}
 
 	private toggleMusic(): void

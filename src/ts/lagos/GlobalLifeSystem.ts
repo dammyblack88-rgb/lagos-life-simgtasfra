@@ -116,6 +116,7 @@ export class GlobalLifeSystem
 	public energy: number = 62;
 	public fun: number = 36;
 	public health: number = 100;
+	public medicalDebtNgn: number = 0;
 	public hygiene: number = 78;
 	public generatorFuelSeconds: number = 0;
 	public homeLabel: string;
@@ -284,6 +285,47 @@ export class GlobalLifeSystem
 			return false;
 		}
 		this.pendingBillsNgn = 0;
+		this.saveLocalProgress();
+		return true;
+	}
+
+	public applyInjury(amount: number): void
+	{
+		if (!Number.isFinite(amount) || amount < 0)
+		{
+			throw new Error('Injury must be a finite non-negative amount.');
+		}
+		this.health = Math.max(0, this.health - amount);
+		this.saveLocalProgress();
+	}
+
+	public restoreHealth(amount: number): void
+	{
+		if (!Number.isFinite(amount) || amount < 0)
+		{
+			throw new Error('Health recovery must be a finite non-negative amount.');
+		}
+		this.health = Math.min(100, this.health + amount);
+		this.saveLocalProgress();
+	}
+
+	public addMedicalDebt(amountNgn: number): void
+	{
+		if (!Number.isFinite(amountNgn) || amountNgn < 0)
+		{
+			throw new Error('Medical debt must be a finite non-negative amount.');
+		}
+		this.medicalDebtNgn += amountNgn;
+		this.saveLocalProgress();
+	}
+
+	public payMedicalDebt(): boolean
+	{
+		if (this.medicalDebtNgn <= 0 || !this.spend(this.medicalDebtNgn))
+		{
+			return false;
+		}
+		this.medicalDebtNgn = 0;
 		this.saveLocalProgress();
 		return true;
 	}
@@ -600,7 +642,7 @@ export class GlobalLifeSystem
 	private saveLocalProgress(): void
 	{
 		const progress = {
-			version: 4,
+			version: 5,
 			countryId: this.country.id,
 			regionId: this.region.id,
 			lifePathId: this.lifePath.id,
@@ -609,6 +651,7 @@ export class GlobalLifeSystem
 			energy: this.energy,
 			fun: this.fun,
 			health: this.health,
+			medicalDebtNgn: this.medicalDebtNgn,
 			hygiene: this.hygiene,
 			generatorFuelSeconds: this.generatorFuelSeconds,
 			homeFurniture: this.homeFurniture,
@@ -701,6 +744,15 @@ export class GlobalLifeSystem
 		else if (progress.health !== undefined)
 		{
 			console.warn('Saved Lagos life progress has an invalid "health" value.');
+		}
+		if (typeof progress.medicalDebtNgn === 'number' &&
+			Number.isFinite(progress.medicalDebtNgn) && progress.medicalDebtNgn >= 0)
+		{
+			this.medicalDebtNgn = progress.medicalDebtNgn;
+		}
+		else if (progress.medicalDebtNgn !== undefined)
+		{
+			console.warn('Saved Lagos life progress has an invalid "medicalDebtNgn" value.');
 		}
 		if (typeof progress.hygiene === 'number' &&
 			Number.isFinite(progress.hygiene) && progress.hygiene >= 0)

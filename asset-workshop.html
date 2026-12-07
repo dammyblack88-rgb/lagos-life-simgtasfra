@@ -34,6 +34,13 @@
 		.note { margin: 13px 0 0; color: #aeb8b3; font-size: 12px; line-height: 1.5; }
 		.note a { color: #e8c86d; }
 		.destination { margin-top: 14px; padding: 10px; border-left: 3px solid #e8c86d; background: rgba(226,195,107,.08); color: #d9d3c8; font: 12px/1.5 Consolas, monospace; overflow-wrap: anywhere; }
+		.asset-list { min-height: 120px; }
+		.inspector { max-height: 260px; overflow: auto; padding: 8px; border: 1px solid rgba(255,255,255,.12); border-radius: 7px; background: #171f21; }
+		.inspector button { display: block; width: 100%; margin: 0; padding: 6px 8px; border: 0; border-radius: 3px; background: transparent; color: #d9d3c8; font: 11px/1.4 Consolas, monospace; text-align: left; overflow-wrap: anywhere; }
+		.inspector button:hover, .inspector button:focus { background: rgba(232,200,109,.12); }
+		.inspector-summary { white-space: pre-wrap; overflow-wrap: anywhere; }
+		.check-row { display: flex; align-items: center; gap: 8px; margin: 12px 0; color: #d7d0c4; font-size: 12px; }
+		.check-row input { width: auto; margin: 0; accent-color: #e8c86d; }
 		.viewer { position: relative; min-height: 620px; overflow: hidden; }
 		#preview { display: block; width: 100%; height: 100%; min-height: 620px; touch-action: none; }
 		.viewer-hint { position: absolute; right: 12px; bottom: 12px; left: 12px; padding: 9px 12px; border-radius: 7px; background: rgba(7, 12, 14, .74); color: #d5d0c8; font-size: 12px; pointer-events: none; }
@@ -82,6 +89,35 @@
 
 			<h2>2 · Preview and prepare</h2>
 			<p class="note">Local blockouts are placeholders only. Import the AI-generated GLB below for a real asset preview.</p>
+			<label for="library-search">Search published local GLB assets</label>
+			<input id="library-search" type="search" placeholder="Search name, category, or tag">
+			<label for="library-assets">Asset library</label>
+			<select id="library-assets" class="asset-list" size="5" aria-label="Published local GLB assets">
+				<option value="">Loading local manifests…</option>
+			</select>
+			<button id="load-library-asset" type="button">Load selected library asset</button>
+			<p class="note">The library is read from the project's local model manifests. New files appear after the existing manifest-generation step indexes them.</p>
+
+			<label>Mesh hierarchy · select a row to outline it</label>
+			<div id="mesh-inspector" class="inspector" role="tree" aria-label="Mesh hierarchy">Import or load a GLB to inspect its hierarchy.</div>
+			<label>Geometry, UV, animation, and texture report</label>
+			<div id="asset-summary" class="inspector inspector-summary" aria-live="polite">No model loaded.</div>
+
+			<label for="pbr-roughness">PBR roughness multiplier</label>
+			<div class="row">
+				<input id="pbr-roughness" type="range" min="0" max="1" step="0.01" value="0.82">
+				<span id="pbr-roughness-value">0.82</span>
+			</div>
+			<label for="pbr-metalness">PBR metalness multiplier</label>
+			<div class="row">
+				<input id="pbr-metalness" type="range" min="0" max="1" step="0.01" value="0.05">
+				<span id="pbr-metalness-value">0.05</span>
+			</div>
+			<button id="apply-pbr" type="button">Apply PBR values to standard materials</button>
+			<label class="check-row" for="show-bounds">
+				<input id="show-bounds" type="checkbox">
+				Show overall bounds proxy (not a collision mesh)
+			</label>
 			<div id="variant-control">
 				<label for="variant">Appearance variation</label>
 				<div class="row">

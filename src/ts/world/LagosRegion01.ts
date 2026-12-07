@@ -38,6 +38,8 @@ export class LagosRegion01
 	private devFacade: THREE.MeshBasicMaterial;
 	private devUmbrella: THREE.MeshBasicMaterial;
 	private devPole: THREE.MeshBasicMaterial;
+	private instancedPole: THREE.MeshStandardMaterial;
+	private devInstancedPole: THREE.MeshBasicMaterial;
 	private roadGeometry: THREE.BoxGeometry;
 	private roadSurfaceGeometry: THREE.PlaneGeometry;
 	private sidewalkGeometry: THREE.BoxGeometry;
@@ -114,6 +116,8 @@ export class LagosRegion01
 		this.devUmbrella = new THREE.MeshBasicMaterial({ color: 0xe87528 });
 		this.pole = new THREE.MeshStandardMaterial({ color: 0x4d4a43, roughness: 0.92 });
 		this.devPole = new THREE.MeshBasicMaterial({ color: 0x4d4a43 });
+		this.instancedPole = this.pole.clone();
+		this.devInstancedPole = this.devPole.clone();
 		this.roadGeometry = new THREE.BoxGeometry(size, 0.12, 12);
 		this.roadSurfaceGeometry = new THREE.PlaneGeometry(size, 12);
 		this.sidewalkGeometry = new THREE.BoxGeometry(size, 0.18, 2.4);
@@ -602,8 +606,8 @@ export class LagosRegion01
 	private addLampInstances(root: THREE.Group, size: number, roadZ: number): void
 	{
 		const count = 6;
-		const poles = new THREE.InstancedMesh(this.poleGeometry, this.pole, count);
-		const arms = new THREE.InstancedMesh(this.lampArmGeometry, this.pole, count);
+		const poles = new THREE.InstancedMesh(this.poleGeometry, this.instancedPole, count);
+		const arms = new THREE.InstancedMesh(this.lampArmGeometry, this.instancedPole, count);
 		const bulbs = new THREE.InstancedMesh(
 			this.lampBulbGeometry,
 			this.world.graphicsTierManager.tier === 'Ultra PBR Mode' ?
@@ -646,6 +650,16 @@ export class LagosRegion01
 		arms.castShadow = false;
 		bulbs.castShadow = false;
 		root.add(poles, arms, bulbs);
+		this.world.graphicsTierManager.registerTierMaterial(
+			poles,
+			this.devInstancedPole,
+			this.instancedPole
+		);
+		this.world.graphicsTierManager.registerTierMaterial(
+			arms,
+			this.devInstancedPole,
+			this.instancedPole
+		);
 		this.world.graphicsTierManager.registerTierMaterial(
 			bulbs,
 			this.devLampBulbMaterial,
@@ -924,12 +938,14 @@ export class LagosRegion01
 			this.facade,
 			this.umbrella,
 			this.pole,
+			this.instancedPole,
 			this.devAsphalt,
 			this.devConcrete,
 			this.devCurb,
 			this.devFacade,
 			this.devUmbrella,
 			this.devPole,
+			this.devInstancedPole,
 			this.lampBulbMaterial,
 			this.devLampBulbMaterial,
 			this.palmMaterial,

@@ -256,7 +256,7 @@ export class World
 			}
 		);
 		this.registerUpdatable(this.graphicsTierManager);
-		this.graphicsTierManager.setTier(options.graphicsTier || 'Dev Mode');
+		this.graphicsTierManager.setTier(options.graphicsTier || 'Ultra PBR Mode');
 		this.smartChunkQueue = new SmartChunkQueue(this.graphicsWorld);
 		this.assetLoader = new AssetLoader(this.smartChunkQueue);
 		this.surfaceTextures = new LagosSurfaceTextures(this.graphicsTierManager);

@@ -18,6 +18,7 @@ export class LagosPolicePursuit implements ICharacterAI
 	private waypointIndex: number = 0;
 	private routeRefreshSeconds: number = 0;
 	private lastTargetPosition: THREE.Vector3 = new THREE.Vector3();
+	private searchPosition?: THREE.Vector3;
 
 	constructor(
 		target: Character,
@@ -33,7 +34,9 @@ export class LagosPolicePursuit implements ICharacterAI
 	public update(timeStep: number): void
 	{
 		const policePosition = this.character.getWorldPosition(new THREE.Vector3());
-		const targetPosition = this.target.getWorldPosition(new THREE.Vector3());
+		const liveTargetPosition = this.target.getWorldPosition(new THREE.Vector3());
+		const targetPosition = this.searchPosition === undefined ?
+			liveTargetPosition : this.searchPosition;
 		let destination = targetPosition;
 		if (this.routeProvider !== undefined)
 		{
@@ -69,5 +72,24 @@ export class LagosPolicePursuit implements ICharacterAI
 			this.character.triggerAction('run', false);
 			this.character.triggerAction('up', false);
 		}
+	}
+
+	public setSearchPosition(position: THREE.Vector3): void
+	{
+		if (this.searchPosition === undefined)
+		{
+			this.searchPosition = position.clone();
+		}
+		else
+		{
+			this.searchPosition.copy(position);
+		}
+		this.routeRefreshSeconds = 0;
+	}
+
+	public clearSearchPosition(): void
+	{
+		this.searchPosition = undefined;
+		this.routeRefreshSeconds = 0;
 	}
 }
