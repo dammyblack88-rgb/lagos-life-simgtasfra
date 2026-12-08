@@ -57,7 +57,7 @@ function getOptions(options: BootLagosOptions): {
 {
 	const query = new URLSearchParams(window.location.search);
 	const queryDistrict = query.get('district') || '';
-	const district = options.district || (isDistrict(queryDistrict) ? queryDistrict : 'oshodi');
+	const district = options.district || (isDistrict(queryDistrict) ? queryDistrict : 'maryland');
 	const mode = options.mode || query.get('mode') || 'medium';
 	return {
 		district,

@@ -134,7 +134,7 @@ export class GraphicsTierManager implements IUpdatable
 	private previousEnvironment: THREE.Texture;
 	private wetEnvironment: THREE.Texture;
 	private wetEnvironmentTarget: THREE.WebGLRenderTarget;
-	private district: LagosDistrictProfile = 'oshodi';
+	private district: LagosDistrictProfile = 'maryland';
 	private atmosphereMood: AtmosphereMood = 'golden_hour';
 	private dynamicShadowCasters: THREE.Object3D[] = [];
 	private shadowUpdateTimer: number = 0;

@@ -151,7 +151,7 @@ export class World
 	constructor(worldScenePath?: any, options: WorldOptions = {})
 	{
 		const scope = this;
-		this.district = options.district || 'oshodi';
+		this.district = options.district || 'maryland';
 
 		// WebGL not supported
 		if (!Detector.webgl)
@@ -320,7 +320,7 @@ export class World
 		this.lagosStoryController = new LagosStoryController(this);
 		this.realLagosChunkBuilder = new RealLagosChunkBuilder(
 			this,
-			options.district || 'oshodi',
+			options.district || 'maryland',
 			options.mapData,
 			options.offlineProcedural === true
 		);
