@@ -5,6 +5,7 @@ export interface SliceSave {
   version: 1;
   naira: number;
   inventory: Record<string, number>;
+  marylandTurfPassPaid?: boolean;
   activeEffects: {
     staminaBoostUntil?: number;
     generatorFuel?: number;
@@ -23,6 +24,7 @@ export function loadSave(fallbackNaira = 15000): SliceSave {
       version: 1,
       naira: Math.max(0, Math.floor(parsed.naira)),
       inventory: parsed.inventory ?? {},
+      marylandTurfPassPaid: parsed.marylandTurfPassPaid === true,
       activeEffects: parsed.activeEffects ?? {},
     };
   } catch {

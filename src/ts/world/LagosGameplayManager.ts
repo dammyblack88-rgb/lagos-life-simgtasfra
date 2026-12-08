@@ -26,6 +26,10 @@ import { LagosWaypoint } from './LagosMapFrame';
 import { hasExistingWalletSave, loadSave, SliceSave, writeSave } from '../../slice/save';
 import { buyCatalogItem, CatalogPurchaseResult } from '../../slice/marketLoop';
 import { createMarketPanel, MarketPanelItem } from '../../slice/marketPanel';
+import {
+	getMarylandRepairPayout,
+	MARYLAND_TURF_PASS_COST_NGN
+} from '../../slice/marylandTurfPass';
 import { createMarylandHeatBadge } from '../../slice/marylandHeatBadge';
 import {
 	createMarylandSafehouseRoom,
@@ -1685,6 +1689,26 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 
 	private readonly onRepairKeyDown = (event: KeyboardEvent): void =>
 	{
+		if (event.code === 'KeyT' && !event.repeat &&
+			!this.isTypingTarget(event.target) &&
+			this.world.district === 'maryland' &&
+			this.sliceSave.marylandTurfPassPaid !== true &&
+			!this.inCourt && !this.inPrison && this.player !== undefined &&
+			this.world.inputManager.inputReceiver === this.player &&
+			this.player.controlledObject === undefined &&
+			(this.world.smartphone === undefined || !this.world.smartphone.isOpen()) &&
+			(this.world.pauseMenu === undefined || !this.world.pauseMenu.isOpen()))
+		{
+			const position = this.player.getWorldPosition(new THREE.Vector3());
+			if (this.world.lagosTrafficManager.getRepairableVehicle(position, 4.5) !== undefined)
+			{
+				event.preventDefault();
+				event.stopImmediatePropagation();
+				this.payMarylandTurfPass();
+				return;
+			}
+		}
+
 		if (event.code !== 'KeyJ' || event.repeat || this.isTypingTarget(event.target) ||
 			this.inCourt || this.inPrison || this.player === undefined ||
 			this.world.inputManager.inputReceiver !== this.player ||
@@ -1762,7 +1786,9 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 					this.repairKeyHeld = false;
 					if (repaired)
 					{
-						const reward = 850;
+						const reward = this.world.district === 'maryland' ?
+							getMarylandRepairPayout(this.sliceSave.marylandTurfPassPaid === true) :
+							850;
 						if (this.life !== undefined)
 						{
 							this.life.earn(reward);
@@ -1773,7 +1799,12 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 							this.fallbackWallet += reward;
 						}
 						this.saveMarylandWallet();
-						this.notify('Danfo don start! Roadside repair earned ₦' + reward + '.');
+						const turfCut = this.world.district === 'maryland' &&
+							this.sliceSave.marylandTurfPassPaid !== true ?
+							' · ₦200 corner-boss cut' : '';
+						this.notify(
+							'Danfo don start! Roadside repair earned ₦' + reward + turfCut + '.'
+						);
 					}
 				}
 				return;
@@ -1783,9 +1814,43 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 		this.setInteractionPrompt(
 			nearbyVehicle === undefined ? '' :
 				'[J] Hold to sell-fix stalled ' +
-					(nearbyVehicle instanceof KekeNapep ? 'Keke' : 'Danfo'),
+					(nearbyVehicle instanceof KekeNapep ? 'Keke' : 'Danfo') +
+					(this.world.district === 'maryland' &&
+						this.sliceSave.marylandTurfPassPaid !== true ?
+						' · [T] Pay ₦' + MARYLAND_TURF_PASS_COST_NGN.toLocaleString() +
+							' corner-boss pass' : ''),
 			'repair'
 		);
+	}
+
+	private payMarylandTurfPass(): void
+	{
+		if (this.wallet < MARYLAND_TURF_PASS_COST_NGN)
+		{
+			this.notify(
+				'The corner-boss pass costs ₦' +
+				MARYLAND_TURF_PASS_COST_NGN.toLocaleString() + '.'
+			);
+			return;
+		}
+		if (this.life !== undefined)
+		{
+			if (!this.life.spend(MARYLAND_TURF_PASS_COST_NGN))
+			{
+				this.notify(
+					'You need ₦' + MARYLAND_TURF_PASS_COST_NGN.toLocaleString() +
+					' for the corner-boss pass.'
+				);
+				return;
+			}
+		}
+		else
+		{
+			this.fallbackWallet -= MARYLAND_TURF_PASS_COST_NGN;
+		}
+		this.sliceSave = { ...this.sliceSave, marylandTurfPassPaid: true };
+		this.saveMarylandWallet();
+		this.notify('Corner-boss pass paid. Future Danfo/Keke repairs pay ₦850.');
 	}
 
 	private tryPlantEvidence(event: KeyboardEvent): boolean
