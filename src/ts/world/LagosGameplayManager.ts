@@ -26,6 +26,7 @@ import { LagosWaypoint } from './LagosMapFrame';
 import { hasExistingWalletSave, loadSave, SliceSave, writeSave } from '../../slice/save';
 import { buyCatalogItem, CatalogPurchaseResult } from '../../slice/marketLoop';
 import { createMarketPanel, MarketPanelItem } from '../../slice/marketPanel';
+import { createMarylandHeatBadge } from '../../slice/marylandHeatBadge';
 
 interface HitchState
 {
@@ -138,6 +139,7 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 	private radarPosition: THREE.Vector3 = new THREE.Vector3();
 	private radarTargetPosition: THREE.Vector3 = new THREE.Vector3();
 	private marketPanel: ReturnType<typeof createMarketPanel>;
+	private updateMarylandHeatBadge?: (wantedLevel: number) => void;
 	private marketPreviousTimeScale: number = 1;
 	private marketQuotes: { [id: string]: MarketQuote } = {};
 	private sliceSave: SliceSave = {
@@ -243,6 +245,7 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 		);
 		if (enabled && world.district === 'maryland')
 		{
+			this.updateMarylandHeatBadge = createMarylandHeatBadge();
 			this.marketPanel = createMarketPanel({
 				getItems: () => this.getMarylandMarketQuotes(),
 				getSave: () => this.getSliceSave(),
@@ -499,11 +502,16 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 		}
 		const journal = this.world.lagosStoryController.getJournalState();
 		const hudWallet = this.syncMarylandWallet();
+		const wantedLevel = this.world.district === 'maryland' && this.life !== undefined ?
+			this.life.wantedStars : this.wantedStars;
+		if (this.world.district === 'maryland' && this.updateMarylandHeatBadge !== undefined)
+		{
+			this.updateMarylandHeatBadge(wantedLevel);
+		}
 		this.hud.update({
 			wallet: hudWallet,
 			streetCred: this.life === undefined ? 0 : this.life.streetCred,
-			wanted: this.world.district === 'maryland' && this.life !== undefined ?
-				this.life.wantedStars : this.wantedStars,
+			wanted: wantedLevel,
 			wantedLimit: MAX_WANTED_STARS,
 			grip: this.hitch === undefined ? -1 : this.hitch.grip,
 			archetype,
