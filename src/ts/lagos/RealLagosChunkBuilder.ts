@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+﻿import * as THREE from 'three';
 import * as CANNON from 'cannon';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader';
 import { AssetInstanceTransform } from '../world/AssetLoader';
@@ -2935,7 +2935,7 @@ export class RealLagosChunkBuilder implements IUpdatable
 				'/models/generator.glb',
 				(gltf) =>
 				{
-					this.marylandGeneratorModel = gltf.scene as THREE.Group;
+					this.marylandGeneratorModel = gltf.scene as unknown as THREE.Group;
 					addGenerators();
 					this.marylandGeneratorLoadCallbacks.forEach((callback) => callback());
 					this.marylandGeneratorLoadCallbacks = [];
@@ -3082,7 +3082,7 @@ export class RealLagosChunkBuilder implements IUpdatable
 				new THREE.PlaneGeometry(4.95, 1.15),
 				new THREE.MeshBasicMaterial({
 					map: this.createMapLabel(
-						'AIRPORT IKEJA ↖  IKORODU ↗\nLAGOS',
+						'AIRPORT IKEJA â†–  IKORODU â†—\nLAGOS',
 						'#087542',
 						512,
 						128
@@ -3403,7 +3403,7 @@ export class RealLagosChunkBuilder implements IUpdatable
 			enqueue(ChunkAssetPriority.BackgroundProp, () =>
 			{
 				const canvasTexture = this.createMapLabel(
-					building.address ? title + ' · ' + building.address : title,
+					building.address ? title + ' Â· ' + building.address : title,
 					'#263b3b'
 				);
 				const plaque = new THREE.Mesh(

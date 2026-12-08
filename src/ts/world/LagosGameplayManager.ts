@@ -59,6 +59,14 @@ interface VehicleCollisionEvent
 	};
 }
 
+interface MarketItem
+{
+	id: 'generator' | 'laptop' | 'clothes' | 'back_camera';
+	name: string;
+	price: number;
+	marketTags: ('ikeja' | 'oshodi' | 'maryland')[];
+}
+
 const MAX_WANTED_STARS = 5;
 
 export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
@@ -118,6 +126,13 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 	private landmarkName: string = 'No named landmark nearby';
 	private radarPosition: THREE.Vector3 = new THREE.Vector3();
 	private radarTargetPosition: THREE.Vector3 = new THREE.Vector3();
+	public readonly marketCatalog: MarketItem[] = [
+		{ id: 'generator', name: 'Generator', price: 45000, marketTags: ['ikeja', 'oshodi', 'maryland'] },
+		{ id: 'laptop', name: 'Laptop', price: 180000, marketTags: ['ikeja', 'oshodi'] },
+		{ id: 'clothes', name: 'Clothes', price: 12500, marketTags: ['oshodi', 'maryland'] },
+		{ id: 'back_camera', name: 'Back camera', price: 68000, marketTags: ['ikeja', 'maryland'] }
+	];
+	public readonly ownedMarketItems: Set<MarketItem['id']> = new Set();
 	private readonly onPlayerVehicleCollision = (event: VehicleCollisionEvent): void =>
 	{
 		if (this.crashCooldownSeconds > 0 || event.contact === undefined)
@@ -218,6 +233,7 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 			'Phone tip-off sent. Response units are pursuing ' +
 			(target.userData.archetype || 'the reported resident') + '.'
 		);
+		this.world.lagosStoryController.onGameplayEvent('evidence_tip_off');
 		return true;
 	}
 
@@ -1554,6 +1570,7 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 			(target.userData.archetype || 'a resident') +
 			'. Open P > Phone Tip-Off to report it.'
 		);
+		this.world.lagosStoryController.onGameplayEvent('evidence_planted');
 		return true;
 	}
 
@@ -2195,6 +2212,33 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 			'border-radius:6px;cursor:pointer;text-align:left';
 		button.addEventListener('click', action);
 		this.justicePanel.appendChild(button);
+	}
+
+	public buyMarketItem(id: MarketItem['id']): boolean
+	{
+		const item = this.marketCatalog.find((candidate) => candidate.id === id);
+		if (item === undefined)
+		{
+			this.notify('That market item is unavailable.');
+			return false;
+		}
+		if (this.ownedMarketItems.has(item.id))
+		{
+			this.notify('You already own ' + item.name + '.');
+			return false;
+		}
+		if (!this.spendWallet(item.price))
+		{
+			this.notify('You need ₦' + item.price.toLocaleString() + ' to buy ' + item.name + '.');
+			return false;
+		}
+		this.ownedMarketItems.add(item.id);
+		this.notify('Bought ' + item.name + ' for ₦' + item.price.toLocaleString() + '.');
+		if (this.life !== undefined)
+		{
+			this.life.saveProgress();
+		}
+		return true;
 	}
 
 	private spendWallet(amount: number): boolean
