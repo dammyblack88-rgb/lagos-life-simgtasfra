@@ -475,39 +475,6 @@ export class LagosSurfaceTextures
 			'#d9c4a4',
 			'rgba(38,33,28,.15)'
 		);
-		const columns = 2;
-		const rows = 4;
-		const cellWidth = size / columns;
-		const cellHeight = size / rows;
-		for (let row = 0; row < rows; row++)
-		{
-			for (let column = 0; column < columns; column++)
-			{
-				const x = column * cellWidth + cellWidth * 0.23;
-				const y = row * cellHeight + cellHeight * 0.17;
-				const width = cellWidth * 0.54;
-				const height = cellHeight * 0.58;
-				context.fillStyle = 'rgba(48,39,32,.64)';
-				context.fillRect(x - 4, y - 4, width + 8, height + 8);
-				context.fillStyle = '#655747';
-				context.fillRect(x - 2, y - 2, width + 4, height + 4);
-				const lit = (row * 7 + column * 11) % 13 === 0;
-				const glass = context.createLinearGradient(x, y, x + width, y + height);
-				glass.addColorStop(0, lit ? '#827760' : '#71818a');
-				glass.addColorStop(0.48, '#4b5c63');
-				glass.addColorStop(1, '#28363b');
-				context.fillStyle = glass;
-				context.fillRect(x, y, width, height);
-				context.fillStyle = lit ?
-					'rgba(208,170,113,.25)' : 'rgba(190,211,211,.2)';
-				context.fillRect(x + width * 0.08, y + height * 0.08, width * 0.76, height * 0.045);
-				context.fillStyle = 'rgba(30,34,35,.58)';
-				context.fillRect(x + width * 0.48, y, Math.max(2, width * 0.035), height);
-				context.fillRect(x, y + height * 0.72, width, Math.max(2, height * 0.035));
-				context.fillStyle = 'rgba(222,207,181,.28)';
-				context.fillRect(x - 5, y + height + 3, width + 10, Math.max(2, size * 0.007));
-			}
-		}
 		context.fillStyle = 'rgba(47,37,29,.18)';
 		context.fillRect(0, size * 0.94, size, size * 0.06);
 

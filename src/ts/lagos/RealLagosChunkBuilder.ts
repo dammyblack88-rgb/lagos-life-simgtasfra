@@ -410,7 +410,7 @@ export class RealLagosChunkBuilder implements IUpdatable
 		world.sky.csm.setupMaterial(this.lagoonBoatHullMaterial);
 		world.sky.csm.setupMaterial(this.lagoonBoatCabinMaterial);
 
-		const colors = [0x9b8a73, 0x9a9c92, 0xb19c79, 0x777d7b, 0xa5815d];
+		const colors = [0x9b8a73, 0x988875, 0xa08f7b, 0x948571, 0x9d8d78];
 		colors.forEach((color) =>
 		{
 			this.buildingMaterials.push(new THREE.MeshStandardMaterial({
@@ -3829,7 +3829,7 @@ export class RealLagosChunkBuilder implements IUpdatable
 						building.buildingType === 'commercial' || building.buildingType === 'retail' ||
 						building.buildingType === 'office'))
 				{
-					position.set(centerX, 1.4, centerZ + building.depth / 2 + 0.1);
+					position.set(centerX, 1.4, centerZ + building.depth / 2 + 0.06);
 					quaternion.set(0, 0, 0, 1);
 					scale.set(building.width * 0.72, 1.25, 1);
 					matrix.compose(position, quaternion, scale);
@@ -3839,7 +3839,7 @@ export class RealLagosChunkBuilder implements IUpdatable
 						position.set(
 							centerX,
 							2.18,
-							centerZ + building.depth / 2 + 0.17
+							centerZ + building.depth / 2 + 0.13
 						);
 						scale.set(Math.max(1.2, building.width * 0.68), 0.34, 1);
 						matrix.compose(position, quaternion, scale);
