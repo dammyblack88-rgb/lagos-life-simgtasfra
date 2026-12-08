@@ -23,9 +23,9 @@ import { LagosRobberySite } from '../lagos/RealLagosChunkBuilder';
 import { GlobalLifeSystem } from '../lagos/GlobalLifeSystem';
 import { World } from './World';
 import { LagosWaypoint } from './LagosMapFrame';
-import { loadSave, SliceSave } from '../../slice/save';
+import { hasExistingWalletSave, loadSave, SliceSave, writeSave } from '../../slice/save';
 import { buyCatalogItem, CatalogPurchaseResult } from '../../slice/marketLoop';
-import { createMarketPanel } from '../../slice/marketPanel';
+import { createMarketPanel, MarketPanelItem } from '../../slice/marketPanel';
 
 interface HitchState
 {
@@ -67,7 +67,15 @@ interface MarketItem
 	id: 'generator' | 'laptop' | 'clothes' | 'back_camera';
 	name: string;
 	price: number;
+	minPrice: number;
+	maxPrice: number;
 	marketTags: ('ikeja' | 'oshodi' | 'maryland')[];
+}
+
+interface MarketQuote
+{
+	price: number;
+	reason: string;
 }
 
 const MAX_WANTED_STARS = 5;
@@ -130,6 +138,8 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 	private radarPosition: THREE.Vector3 = new THREE.Vector3();
 	private radarTargetPosition: THREE.Vector3 = new THREE.Vector3();
 	private marketPanel: ReturnType<typeof createMarketPanel>;
+	private marketPreviousTimeScale: number = 1;
+	private marketQuotes: { [id: string]: MarketQuote } = {};
 	private sliceSave: SliceSave = {
 		version: 1,
 		naira: 0,
@@ -137,10 +147,10 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 		activeEffects: {}
 	};
 	public readonly marketCatalog: MarketItem[] = [
-		{ id: 'generator', name: 'Generator', price: 45000, marketTags: ['ikeja', 'oshodi', 'maryland'] },
-		{ id: 'laptop', name: 'Laptop', price: 180000, marketTags: ['ikeja', 'oshodi'] },
-		{ id: 'clothes', name: 'Clothes', price: 12500, marketTags: ['oshodi', 'maryland'] },
-		{ id: 'back_camera', name: 'Back camera', price: 68000, marketTags: ['ikeja', 'maryland'] }
+		{ id: 'generator', name: 'Generator', price: 45000, minPrice: 45000, maxPrice: 65000, marketTags: ['ikeja', 'oshodi', 'maryland'] },
+		{ id: 'laptop', name: 'Laptop', price: 180000, minPrice: 180000, maxPrice: 250000, marketTags: ['ikeja', 'oshodi'] },
+		{ id: 'clothes', name: 'Clothes', price: 1500, minPrice: 500, maxPrice: 2500, marketTags: ['oshodi', 'maryland'] },
+		{ id: 'back_camera', name: 'Back camera', price: 68000, minPrice: 68000, maxPrice: 95000, marketTags: ['ikeja', 'maryland'] }
 	];
 	public readonly ownedMarketItems: Set<MarketItem['id']> = new Set();
 	private readonly onPlayerVehicleCollision = (event: VehicleCollisionEvent): void =>
@@ -184,7 +194,9 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 		this.life = life;
 		if (world.district === 'maryland')
 		{
-			this.sliceSave = loadSave(life === undefined ? this.fallbackWallet : life.walletNgn);
+			const savedWallet = life === undefined ? this.fallbackWallet : life.walletNgn;
+			const freshStartNaira = hasExistingWalletSave() ? savedWallet : 0;
+			this.sliceSave = loadSave(freshStartNaira);
 			if (life !== undefined)
 			{
 				life.walletNgn = this.sliceSave.naira;
@@ -232,16 +244,28 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 		if (enabled && world.district === 'maryland')
 		{
 			this.marketPanel = createMarketPanel({
-				getItems: () => [{
-					id: 'generator',
-					name: 'Generator',
-					cost: this.marketCatalog.filter((item) => item.id === 'generator')[0].price
-				}],
+				getItems: () => this.getMarylandMarketQuotes(),
 				getSave: () => this.getSliceSave(),
 				onBuy: (itemId) => ({
 					ok: itemId === 'generator' && this.buyMarketItem('generator'),
 					reason: 'Insufficient Naira or unavailable item'
-				})
+				}),
+				onOpenChange: (open, restorePointerLock) =>
+				{
+					if (open)
+					{
+						this.marketPreviousTimeScale = world.timeScaleTarget;
+						world.setTimeScale(0);
+					}
+					else
+					{
+						world.setTimeScale(this.marketPreviousTimeScale);
+						if (restorePointerLock)
+						{
+							world.renderer.domElement.requestPointerLock();
+						}
+					}
+				}
 			});
 		}
 		if (enabled)
@@ -316,6 +340,46 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 			activeEffects: { ...this.sliceSave.activeEffects }
 		};
 		return this.sliceSave;
+	}
+
+	private getMarylandMarketQuotes(): MarketPanelItem[]
+	{
+		const reasons = ['Steady demand', 'Fresh stock', 'Market rush', 'Good bargain'];
+		return (['generator', 'clothes'] as MarketItem['id'][]).map((id) =>
+		{
+			const item = this.marketCatalog.filter((candidate) => candidate.id === id)[0];
+			const quote = {
+				price: item.minPrice + Math.floor(
+					Math.random() * (item.maxPrice - item.minPrice + 1)
+				),
+				reason: reasons[Math.floor(Math.random() * reasons.length)]
+			};
+			this.marketQuotes[id] = quote;
+			return { id, name: item.name, cost: quote.price, reason: quote.reason };
+		});
+	}
+
+	private saveMarylandWallet(): void
+	{
+		if (this.world.district !== 'maryland')
+		{
+			return;
+		}
+		this.sliceSave = { ...this.getSliceSave(), naira: this.wallet };
+		writeSave(this.sliceSave);
+	}
+
+	private syncMarylandWallet(): number
+	{
+		if (this.world.district !== 'maryland')
+		{
+			return this.wallet;
+		}
+		if (this.sliceSave.naira !== this.wallet)
+		{
+			this.saveMarylandWallet();
+		}
+		return this.sliceSave.naira;
 	}
 
 	public update(timeStep: number, unscaledTimeStep: number): void
@@ -434,10 +498,12 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 			waypoint = this.world.dynamicEventDirector.getRadarWaypoint();
 		}
 		const journal = this.world.lagosStoryController.getJournalState();
+		const hudWallet = this.syncMarylandWallet();
 		this.hud.update({
-			wallet: this.wallet,
+			wallet: hudWallet,
 			streetCred: this.life === undefined ? 0 : this.life.streetCred,
-			wanted: this.wantedStars,
+			wanted: this.world.district === 'maryland' && this.life !== undefined ?
+				this.life.wantedStars : this.wantedStars,
 			wantedLimit: MAX_WANTED_STARS,
 			grip: this.hitch === undefined ? -1 : this.hitch.grip,
 			archetype,
@@ -1614,6 +1680,7 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 						{
 							this.fallbackWallet += reward;
 						}
+						this.saveMarylandWallet();
 						this.notify('Danfo don start! Roadside repair earned ₦' + reward + '.');
 					}
 				}
@@ -1812,6 +1879,7 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 				{
 					this.fallbackWallet += reward;
 				}
+				this.saveMarylandWallet();
 				this.robberyCooldowns[robbery.site.id] = Date.now() + 120000;
 				this.activeRobbery = undefined;
 				this.setInteractionPrompt('', 'robbery');
@@ -1898,6 +1966,7 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 		{
 			this.fallbackWallet += 150;
 		}
+		this.saveMarylandWallet();
 		this.world.lagosPedestrianManager.panicNearby(position, 24);
 		this.notify('Street theft complete: ₦150. Pepper wanted stars: ' +
 			this.wantedStars + '/5.');
@@ -2302,15 +2371,17 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 			this.notify('That market item is unavailable.');
 			return false;
 		}
+		const quote = this.marketQuotes[id];
+		const quotedPrice = quote === undefined ? item.price : quote.price;
 		const currentSave = this.getSliceSave();
 		const purchase = buyCatalogItem(
 		item.id,
 		(itemId): CatalogPurchaseResult =>
 		{
-			if (itemId !== item.id) return { ok: false, cost: item.price, apply: () => {} };
+			if (itemId !== item.id) return { ok: false, cost: quotedPrice, apply: () => {} };
 			return {
 				ok: true,
-				cost: item.price,
+				cost: quotedPrice,
 				apply: (nextSave) =>
 				{
 					if (this.life !== undefined)
@@ -2349,12 +2420,12 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 		if (!purchase.ok)
 		{
 		this.notify(purchase.reason === 'insufficient_naira'
-			? 'You need ₦' + item.price.toLocaleString() + ' to buy ' + item.name + '.'
+			? 'You need ₦' + quotedPrice.toLocaleString() + ' to buy ' + item.name + '.'
 			: 'That item is unavailable.');
 			return false;
 		}
 		this.sliceSave = purchase.save;
-		this.notify('Bought ' + item.name + ' for ₦' + item.price.toLocaleString() + '.');
+		this.notify('Bought ' + item.name + ' for ₦' + quotedPrice.toLocaleString() + '.');
 		this.syncMarylandGeneratorVisual();
 		this.marketPanel?.refresh();
 		if (this.life !== undefined)

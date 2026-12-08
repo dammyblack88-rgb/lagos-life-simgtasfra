@@ -1,4 +1,5 @@
 export const SAVE_KEY = 'lagos_slice_v1';
+const LEGACY_SAVE_KEY = 'lagos-life-progress';
 
 export interface SliceSave {
   version: 1;
@@ -26,6 +27,15 @@ export function loadSave(fallbackNaira = 15000): SliceSave {
     };
   } catch {
     return { version: 1, naira: fallbackNaira, inventory: {}, activeEffects: {} };
+  }
+}
+
+export function hasExistingWalletSave(): boolean {
+  try {
+    return localStorage.getItem(SAVE_KEY) !== null ||
+      localStorage.getItem(LEGACY_SAVE_KEY) !== null;
+  } catch {
+    return true;
   }
 }
 
