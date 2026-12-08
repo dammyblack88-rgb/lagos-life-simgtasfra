@@ -3,6 +3,7 @@ import { Character } from '../characters/Character';
 import { IUpdatable } from '../interfaces/IUpdatable';
 import { CutsceneDirector, CutsceneSequence } from './CutsceneDirector';
 import { World } from './World';
+import { resolveStoryResumePosition } from './StorySaveMigration';
 
 type StoryTrigger =
 	'danfo_fare_paid' |
@@ -23,7 +24,9 @@ type StoryTrigger =
 	'estate_deed_reviewed' |
 	'income_earned' |
 	'flight_booked' |
-	'election_campaign';
+	'election_campaign' |
+	'evidence_planted' |
+	'evidence_tip_off';
 
 const lifePathIds = [
 	'street_hustler',
@@ -83,7 +86,7 @@ interface StoryConfig
 
 interface SavedStoryProgress
 {
-	version: number;
+	version: 1 | 2;
 	lifePathId: string;
 	territory: string;
 	missionId: string;
@@ -332,10 +335,10 @@ export class LagosStoryController implements IUpdatable
 			throw new Error('lagos-story.json must contain a JSON object.');
 		}
 		const record = data as { [key: string]: unknown };
-		if (!Array.isArray(record.chapters) || record.chapters.length !== 5 ||
+		if (!Array.isArray(record.chapters) || record.chapters.length !== 6 ||
 			!Array.isArray(record.openings) || record.openings.length !== 4)
 		{
-			throw new Error('lagos-story.json requires five chapters and four opening sequences.');
+			throw new Error('lagos-story.json requires six chapters and four opening sequences.');
 		}
 		const chapters = record.chapters.map((chapterData: unknown) =>
 			this.parseChapter(chapterData)
@@ -434,7 +437,9 @@ export class LagosStoryController implements IUpdatable
 			'estate_deed_reviewed',
 			'income_earned',
 			'flight_booked',
-			'election_campaign'
+			'election_campaign',
+			'evidence_planted',
+			'evidence_tip_off'
 		];
 		if (typeof record.id !== 'string' || typeof record.text !== 'string' ||
 			typeof trigger !== 'string' || validTriggers.indexOf(trigger as StoryTrigger) === -1)
@@ -653,7 +658,7 @@ export class LagosStoryController implements IUpdatable
 			return false;
 		}
 		const life = this.world.globalLifeSystem;
-		if (life === undefined || saved.version !== 1 ||
+		if (life === undefined || (saved.version !== 1 && saved.version !== 2) ||
 			saved.lifePathId !== life.lifePath.id || saved.territory !== life.territory ||
 			typeof saved.missionId !== 'string' ||
 			typeof saved.objectiveIndex !== 'number' || saved.objectiveIndex < 0 ||
@@ -663,26 +668,35 @@ export class LagosStoryController implements IUpdatable
 		}
 		this.openingComplete = saved.openingComplete;
 		this.openingStarted = saved.openingComplete;
-		if (saved.missionId.length === 0)
+		const resumePosition = resolveStoryResumePosition(
+			saved,
+			this.missionSequence.map((entry) => ({
+				missionId: entry.mission.mission_id,
+				objectiveCount: entry.mission.objectives.length
+			})),
+			'chapter_06_neighbourhood_casework'
+		);
+		if (resumePosition === undefined)
+		{
+			console.error('Saved Lagos story progress references an unknown mission or objective.');
+			return false;
+		}
+		if (resumePosition.missionIndex >= this.missionSequence.length)
 		{
 			this.missionSequenceIndex = this.missionSequence.length;
 			this.chapter = undefined;
 			this.mission = undefined;
 			return true;
 		}
-		const index = this.missionSequence.findIndex((entry) =>
-			entry.mission.mission_id === saved.missionId
-		);
-		if (index < 0 || saved.objectiveIndex >
-			this.missionSequence[index].mission.objectives.length)
+		this.missionSequenceIndex = resumePosition.missionIndex;
+		if (resumePosition.migratedCompletedSave)
 		{
-			console.error('Saved Lagos story progress references an unknown mission or objective.');
-			return false;
+			this.activateCurrentMission(false);
+			return true;
 		}
-		this.missionSequenceIndex = index;
-		this.chapter = this.missionSequence[index].chapter;
-		this.mission = this.missionSequence[index].mission;
-		this.objectiveIndex = saved.objectiveIndex;
+		this.chapter = this.missionSequence[resumePosition.missionIndex].chapter;
+		this.mission = this.missionSequence[resumePosition.missionIndex].mission;
+		this.objectiveIndex = resumePosition.objectiveIndex;
 		this.dialogueIndex = Math.min(this.objectiveIndex, this.mission.dialogue.length - 1);
 		this.wantedLevelCap = this.mission.wanted_level_max;
 		this.skipUnavailableObjectives();
@@ -697,7 +711,7 @@ export class LagosStoryController implements IUpdatable
 			return;
 		}
 		const progress: SavedStoryProgress = {
-			version: 1,
+			version: 2,
 			lifePathId: life.lifePath.id,
 			territory: life.territory,
 			missionId: this.mission === undefined ? '' : this.mission.mission_id,

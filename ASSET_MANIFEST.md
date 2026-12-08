@@ -98,8 +98,20 @@ the procedural human fallback.
 
 Use original or appropriately licensed models. Include a rig and useful
 locomotion clips (`idle`, `walk`, `run`, and `sprint`) for animation. The
-character controller fills in missing gameplay clip names, but those generated
-fallback clips cannot replace authored reactions or vehicle animations.
+character controller accepts common Blender/MakeHuman clip labels such as
+`Standing Idle`, `Walking`, `Running`, `Jogging`, and `Sprinting`, including
+namespaced labels such as `Armature|Walking`. If a start-walk or sprint clip is
+missing, the closest available walk/run cycle is reused. These aliases do not
+retarget a mismatched skeleton: animation tracks still need to target the
+imported rig. Missing combat, jump, and vehicle clips remain empty, so author
+those actions when they are needed.
+
+For GPU-heavy texture baking, the optional Kaggle/Colab workflow in
+[`docs/CLOUD_DEVELOPMENT.md`](./docs/CLOUD_DEVELOPMENT.md) can import a rigged
+FBX or Blender scene, bake its UV-mapped diffuse color, and export an animated
+GLB. The cloud workflow prepares assets; the browser still renders the running
+game on the player's device. Git LFS pointer stubs are excluded from generated
+manifests until their actual model files are restored.
 
 ## Factory assets
 

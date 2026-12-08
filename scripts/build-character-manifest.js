@@ -1,6 +1,25 @@
 const fs = require('fs');
 const path = require('path');
 
+let skippedGitLfsPointers = 0;
+
+function isGitLfsPointer(filePath) {
+	const descriptor = fs.openSync(filePath, 'r');
+	try {
+		const header = Buffer.alloc(64);
+		const bytesRead = fs.readSync(descriptor, header, 0, header.length, 0);
+		const isPointer = header.toString('utf8', 0, bytesRead)
+			.indexOf('version https://git-lfs.github.com/spec/v1') === 0;
+		if (isPointer) {
+			skippedGitLfsPointers += 1;
+			console.warn('Skipping unavailable Git LFS asset: ' + filePath);
+		}
+		return isPointer;
+	} finally {
+		fs.closeSync(descriptor);
+	}
+}
+
 const characterDirectory = path.join(__dirname, '..', 'build', 'assets', 'characters');
 const manifestPath = path.join(characterDirectory, 'manifest.json');
 
@@ -8,6 +27,7 @@ fs.mkdirSync(characterDirectory, { recursive: true });
 
 const characters = fs.readdirSync(characterDirectory)
 	.filter((fileName) => /\.glb$/i.test(fileName))
+	.filter((fileName) => !isGitLfsPointer(path.join(characterDirectory, fileName)))
 	.sort()
 	.map((fileName) => 'build/assets/characters/' + fileName);
 
@@ -21,6 +41,7 @@ const publicCharacterDirectory = path.join(
 const publicCharacters = fs.existsSync(publicCharacterDirectory) ?
 	fs.readdirSync(publicCharacterDirectory)
 		.filter((fileName) => /\.glb$/i.test(fileName))
+		.filter((fileName) => !isGitLfsPointer(path.join(publicCharacterDirectory, fileName)))
 		.sort((first, second) => {
 			const rank = (fileName) => {
 				const name = fileName.toLowerCase();
@@ -84,6 +105,7 @@ const localModelAssets = [];
 
 	fs.readdirSync(directory)
 		.filter((fileName) => /\.glb$/i.test(fileName))
+		.filter((fileName) => !isGitLfsPointer(path.join(directory, fileName)))
 		.sort()
 		.forEach((fileName, index) => {
 			const stem = fileName.replace(/\.glb$/i, '');
@@ -113,7 +135,7 @@ const localModelAssets = [];
 	'keke_napep.glb'
 ].forEach((fileName) => {
 	const filePath = path.join(publicModelsDirectory, fileName);
-	if (!fs.existsSync(filePath)) {
+	if (!fs.existsSync(filePath) || isGitLfsPointer(filePath)) {
 		return;
 	}
 
@@ -165,3 +187,9 @@ dracoFiles.forEach((fileName) => {
 	fs.copyFileSync(sourcePath, path.join(dracoOutputDirectory, fileName));
 });
 console.log('Copied the Three.js Draco decoder files into public/vendor/draco/.');
+if (skippedGitLfsPointers > 0) {
+	console.warn(
+		'Skipped ' + skippedGitLfsPointers +
+		' Git LFS pointer file(s). Restore the model files with git lfs pull.'
+	);
+}

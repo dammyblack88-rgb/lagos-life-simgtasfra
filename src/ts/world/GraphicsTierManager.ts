@@ -24,9 +24,9 @@ const atmospherePresets: { [mood: string]: AtmospherePreset } = {
 		skyTop: '#3e6685',
 		skyHorizon: '#f5bc83',
 		skyGround: '#403a3b',
-		sunColor: '#ffdfa8',
-		fogColor: 0xc49365,
-		fogDensity: 0.00052,
+		sunColor: '#ffcf87',
+		fogColor: 0xd4b48e,
+		fogDensity: 0.00028,
 		sunElevation: 18,
 		hemisphereIntensity: 0.92,
 		exposure: 1.15
@@ -121,7 +121,7 @@ interface TierMaterial
 export class GraphicsTierManager implements IUpdatable
 {
 	public updateOrder: number = 6;
-	public tier: GraphicsTier = 'Ultra PBR Mode';
+	public tier: GraphicsTier = 'Balanced Mode';
 
 	private renderer: THREE.WebGLRenderer;
 	private scene: THREE.Scene;
@@ -143,6 +143,7 @@ export class GraphicsTierManager implements IUpdatable
 	private autoQualityFrameSeconds: number = 0;
 	private autoQualityFrameCount: number = 0;
 	private autoQualityCooldown: number = 0;
+	public warmHazeEnabled: boolean = true;
 
 	constructor(
 		renderer: THREE.WebGLRenderer,
@@ -167,13 +168,19 @@ export class GraphicsTierManager implements IUpdatable
 		this.streetlights.add(secondStreetlight);
 
 		this.scene.add(this.streetlights);
-		this.setTier('Ultra PBR Mode');
+		this.setTier('Balanced Mode');
 	}
 
 	public setTier(tier: GraphicsTier): void
 	{
 		this.autoQualityEnabled = false;
 		this.applyTier(tier);
+	}
+
+	public setWarmHazeEnabled(enabled: boolean): void
+	{
+		this.warmHazeEnabled = enabled;
+		this.applyAtmosphere();
 	}
 
 	public isAutoQualityEnabled(): boolean
@@ -198,13 +205,13 @@ export class GraphicsTierManager implements IUpdatable
 		const isBalanced = tier === 'Balanced Mode';
 		const shadowMapSize = isUltra ? 1024 : 512;
 		const pixelRatio = isUltra ? Math.min(window.devicePixelRatio, 1.25) :
-			isBalanced ? Math.min(window.devicePixelRatio, 0.9) :
-				Math.min(window.devicePixelRatio, 0.75);
+			isBalanced ? Math.min(window.devicePixelRatio, 1.25) :
+				Math.min(window.devicePixelRatio, 1.0);
 
 		this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
 		this.renderer.toneMappingExposure = atmospherePresets[this.atmosphereMood].exposure;
 		this.renderer.shadowMap.enabled = isUltra || isBalanced;
-		this.renderer.shadowMap.type = isUltra ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+		this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 		this.sky.csm.lights.forEach((light) =>
 		{
 			light.castShadow = isUltra || isBalanced;
@@ -219,7 +226,8 @@ export class GraphicsTierManager implements IUpdatable
 		this.applyAtmosphere();
 		this.streetlights.visible = isUltra &&
 			(this.atmosphereMood === 'dusk' || this.atmosphereMood === 'neon_night');
-		this.scene.environment = isUltra ? this.getWetEnvironment() : this.previousEnvironment;
+		this.scene.environment = tier === 'Dev Mode' ?
+			this.previousEnvironment : this.getWetEnvironment();
 		this.scene.traverse((object) =>
 		{
 			if (object.userData.graphicsTierOnly === true)
@@ -232,7 +240,7 @@ export class GraphicsTierManager implements IUpdatable
 			entry.mesh.material = isUltra ? entry.ultraMaterial : entry.devMaterial;
 		});
 		this.onPixelRatioChange(pixelRatio, tier);
-		this.updateWetSurfaceMaterials(isUltra);
+		this.updateWetSurfaceMaterials(tier);
 		this.tierListeners.slice().forEach((listener) => listener(tier));
 	}
 
@@ -363,7 +371,7 @@ export class GraphicsTierManager implements IUpdatable
 		this.streetlights.visible = this.tier === 'Ultra PBR Mode' &&
 			(mood === 'dusk' || mood === 'neon_night');
 		this.renderer.toneMappingExposure = atmospherePresets[mood].exposure;
-		if (this.tier === 'Ultra PBR Mode')
+		if (this.tier !== 'Dev Mode')
 		{
 			this.scene.environment = this.getWetEnvironment();
 		}
@@ -385,7 +393,7 @@ export class GraphicsTierManager implements IUpdatable
 			this.wetSurfaceMaterials.push({ material });
 		}
 
-		this.updateWetSurfaceMaterial(material, this.tier === 'Ultra PBR Mode');
+		this.updateWetSurfaceMaterial(material, this.tier);
 	}
 
 	public registerTierMaterial(
@@ -394,6 +402,16 @@ export class GraphicsTierManager implements IUpdatable
 		ultraMaterial: THREE.Material | THREE.Material[]
 	): void
 	{
+		const ultraMaterials = Array.isArray(ultraMaterial) ?
+			ultraMaterial : [ultraMaterial];
+		ultraMaterials.forEach((material) =>
+		{
+			if (material instanceof THREE.MeshStandardMaterial &&
+				material.map !== null && material.map.name === 'Lagos_facade')
+			{
+				material.roughness = 0.85;
+			}
+		});
 		this.tierMaterials.push({ mesh, devMaterial, ultraMaterial });
 		mesh.material = this.tier === 'Ultra PBR Mode' ? ultraMaterial : devMaterial;
 	}
@@ -464,19 +482,21 @@ export class GraphicsTierManager implements IUpdatable
 		this.tierMaterials = this.tierMaterials.filter((entry) => meshIds.indexOf(entry.mesh.id) === -1);
 	}
 
-	private updateWetSurfaceMaterials(isUltra: boolean): void
+	private updateWetSurfaceMaterials(tier: GraphicsTier): void
 	{
 		this.wetSurfaceMaterials.forEach((entry) =>
 		{
-			this.updateWetSurfaceMaterial(entry.material, isUltra);
+			this.updateWetSurfaceMaterial(entry.material, tier);
 		});
 	}
 
-	private updateWetSurfaceMaterial(material: THREE.MeshStandardMaterial, isUltra: boolean): void
+	private updateWetSurfaceMaterial(material: THREE.MeshStandardMaterial, tier: GraphicsTier): void
 	{
-		material.roughness = isUltra ? 0.2 : 0.85;
-		material.metalness = isUltra ? 0.15 : 0;
-		material.envMapIntensity = isUltra ? 1.2 : 0;
+		material.roughness = tier === 'Ultra PBR Mode' ? 0.28 :
+			tier === 'Balanced Mode' ? 0.72 : 0.88;
+		material.metalness = tier === 'Ultra PBR Mode' ? 0.08 : 0;
+		material.envMapIntensity = tier === 'Ultra PBR Mode' ? 0.85 :
+			tier === 'Balanced Mode' ? 0.28 : 0;
 		material.needsUpdate = true;
 	}
 
@@ -489,7 +509,7 @@ export class GraphicsTierManager implements IUpdatable
 		const context = canvas.getContext('2d');
 		if (context === null)
 		{
-			throw new Error('Unable to create the Ultra PBR environment texture.');
+			throw new Error('Unable to create the Lagos reflection environment texture.');
 		}
 		const preset = atmospherePresets[this.atmosphereMood];
 		const gradient = context.createLinearGradient(0, 0, 0, canvas.height);
@@ -582,6 +602,11 @@ export class GraphicsTierManager implements IUpdatable
 	{
 		const district = districtAtmospheres[this.district];
 		const preset = atmospherePresets[this.atmosphereMood];
+		if (!this.warmHazeEnabled)
+		{
+			this.scene.fog = null;
+			return;
+		}
 		const fogColor = new THREE.Color(preset.fogColor)
 			.lerp(new THREE.Color(district.fogColor), 0.22);
 		this.sky.phi = preset.sunElevation;
@@ -593,7 +618,8 @@ export class GraphicsTierManager implements IUpdatable
 		);
 		// Readable golden-hour haze. It also hides the edge of the streamed 3 x 3 chunk ring.
 		// Oshodi is dustiest; Surulere cleaner. Dev Mode stays lighter than Ultra PBR.
-		const hazeScale = this.tier === 'Ultra PBR Mode' ? 11 : 8.5;
+		const hazeScale = this.tier === 'Ultra PBR Mode' ? 2.3 :
+			this.tier === 'Balanced Mode' ? 1.9 : 1.55;
 		const districtFactor = district.fogDensity / 0.0006;
 		this.scene.fog = new THREE.FogExp2(
 			fogColor.getHex(),

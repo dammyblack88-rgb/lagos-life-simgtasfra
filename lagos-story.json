@@ -153,6 +153,43 @@
           ]
         }
       ]
+    },
+    {
+      "chapter_number": 6,
+      "title": "Whispers Over Oshodi",
+      "missions": [
+        {
+          "mission_id": "chapter_06_neighbourhood_casework",
+          "title": "Rumours in the Traffic",
+          "wanted_level_max": 3,
+          "objectives": [
+            {
+              "id": "plant_false_evidence",
+              "text": "Plant a fictional evidence marker on a nearby resident with C.",
+              "trigger": "evidence_planted"
+            },
+            {
+              "id": "send_phone_tip",
+              "text": "Open P > Phone Tip-Off and send the report.",
+              "trigger": "evidence_tip_off"
+            }
+          ],
+          "dialogue": [
+            {
+              "speaker": "Street Vendor",
+              "language": "Nigerian Pidgin",
+              "line": "You fit start rumour, but you no fit choose who go pay for am.",
+              "subtitle_en": "A rumour can travel faster than the truth."
+            },
+            {
+              "speaker": "Dare",
+              "language": "English",
+              "line": "The city remembers who gets caught in the story.",
+              "subtitle_en": "The tip-off draws a police response and raises your wanted level."
+            }
+          ]
+        }
+      ]
     }
   ]
 }

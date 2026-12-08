@@ -100,6 +100,30 @@ in `public/models/` before committing. Do not put notebook credentials or
 service tokens in the repository. GPU processing and asset review are manual;
 the notebook does not push files to GitHub.
 
+### MakeHuman / Blender character assets
+
+Export the rigged MakeHuman character from Blender as an FBX (or save it as a
+`.blend`) with its actions and active UV maps. Run the existing processing
+script in the GPU notebook to bake the character's color texture and package
+its animations:
+
+```sh
+python scripts/render_colab_kaggle.py \
+  --input /kaggle/input/lagos-assets/player.blend \
+  --output /kaggle/working/player_lagos.glb \
+  --device gpu \
+  --bake-diffuse \
+  --texture-size 1024
+```
+
+Download the GLB to `public/models/characters/` and run `npm run build`.
+Runtime animation matching recognizes common idle, walk, run, and sprint
+labels, including namespaced Blender action names. Keep the rig compatible with
+the clips; matching a clip name does not retarget a different skeleton. The
+asset-manifest build skips files that are still Git LFS pointer stubs. Restore
+tracked model content with `git lfs pull` or replace it with the reviewed GLB
+before expecting that character to load.
+
 ## Private live deployment
 
 GitHub Pages on the Free plan is not compatible with this private source

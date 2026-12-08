@@ -61,7 +61,7 @@ export class Sky extends THREE.Object3D implements IUpdatable
 		this.attach(this.skyMesh);
 
 		// Ambient light
-		this.hemiLight = new THREE.HemisphereLight( 0xffd4aa, 0x594637, 0.9 );
+		this.hemiLight = new THREE.HemisphereLight( 0x87ceeb, 0x3d352e, 0.9 );
 		this.refreshHemiIntensity();
 		this.hemiLight.position.set( 0, 50, 0 );
 		this.world.graphicsWorld.add( this.hemiLight );
@@ -107,7 +107,7 @@ export class Sky extends THREE.Object3D implements IUpdatable
 		this.csm.fade = true;
 		this.csm.lights.forEach((light) =>
 		{
-			light.color.setHex(0xffd0a1);
+			light.color.setHex(0xffcf87);
 		});
 
 		this.refreshSunPosition();
@@ -154,8 +154,8 @@ export class Sky extends THREE.Object3D implements IUpdatable
 	{
 		const color = new THREE.Color(atmosphereColor);
 		this.skyMaterial.uniforms.hazeColor.value.copy(color);
-		this.hemiLight.color.setHex(0x87a8d0);
-		this.hemiLight.groundColor.copy(color).lerp(new THREE.Color(0x594637), 0.62);
+		this.hemiLight.color.setHex(0x87ceeb);
+		this.hemiLight.groundColor.setHex(0x3d352e);
 		this.minHemiIntensity = Math.max(0.2, intensity - 0.5);
 		this.maxHemiIntensity = Math.min(1.2, intensity + 0.2);
 		this.refreshHemiIntensity();

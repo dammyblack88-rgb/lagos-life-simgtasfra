@@ -39,7 +39,10 @@ Mostly a playground for exploring how conventional third person gameplay mechani
 ## Lagos prototype
 
 Run `npm run dev` or `npm start` and open `http://localhost:8080`. Oshodi Lagos
-starts by default in Ultra PBR mode. The page launcher switches between
+starts by default in Balanced mode with automatic quality adjustment enabled.
+The game lowers rendering cost when frame times are slow; choose Ultra PBR in
+the launcher or pause-menu settings to opt into the highest-cost visuals. The
+page launcher switches between
 Oshodi, Maryland, Surulere, the Third Mainland Bridge, graphics tiers, and the
 original Sketchbook `world.glb`; Dev Mode remains available for modest
 hardware. Paradise Heat is a separate project and is not included in this
@@ -101,10 +104,14 @@ and its ODbL license are included with downloaded map data and shown in the
 launcher.
 
 Lagos chunks stream in a 3x3 grid through the cooperative 3 ms asset queue.
-Road and structure colliders are prioritized before road meshes, buildings, and
+road and structure colliders are prioritized before road meshes, buildings, and
 street props. Dev Mode caps pixel ratio and disables FXAA and real-time shadows;
-Ultra PBR Mode enables warm evening lighting, fog, and wet-surface material
-hooks. The original Sketchbook `world.glb` remains available from the launcher.
+Balanced Mode uses soft shadows and PMREM reflections, while Ultra PBR Mode
+adds FXAA and subtle bloom. OSM roads, sidewalks, and buildings already use
+procedural albedo, normal, and roughness textures. The renderer uses ACES
+tonemapping and sRGB output; Three.js r113 predates `SRGBColorSpace` and
+`OutputPass`, so its compatible `sRGBEncoding` and gamma-correction pass are
+used. The original Sketchbook `world.glb` remains available from the launcher.
 
 Chunk contents are queued per mesh/entity with a 3 ms per-frame creation budget;
 road and flyover colliders are prioritized ahead of structures and background
@@ -116,8 +123,12 @@ The spawned Danfo supports `F` for the driver seat, `G` for the paid bench,
 `E` near its side step or rear bumper, and `B` while facing a nearby NPC or
 passenger to body-swap. The bench fare is ₦400. The HUD sits at the upper-left
 and shows campaign CTAs, story objectives/dialogue, Naira, wanted level, and
-hitch grip. Story data includes five chapters; campaigns are fictional and
-their rewards are one-time per browser profile.
+hitch grip. Story data includes six chapters, including a fictional evidence
+planting and phone tip-off casework sequence; tip-offs raise the player's wanted
+level and send response units after the marked resident. Press `C` near a
+resident to plant a marker, then open `P` → `Phone Tip-Off` to report it.
+Campaigns and casework are fictional gameplay simulations; campaign rewards
+are one-time per browser profile.
 
 `ads-config.json` and `lagos-story.json` are loaded from the workspace root.
 The six fictional campaign examples can be edited without changing TypeScript.

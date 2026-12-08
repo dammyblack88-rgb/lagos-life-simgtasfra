@@ -21,6 +21,8 @@ it without replacing existing ONE WORLD gameplay or offline map systems.
   Ultra PBR uses up to 1024 px for albedo and 512 px for detail maps.
 - `src/ts/lagos/RealLagosChunkBuilder.ts` extends the existing chunk queue with
   OSM-tagged named-place plaques and bus-stop headers, green highway boards,
+  batched dusty black-and-white curbs on wider Maryland roads, and a shared
+  steel gantry with a three-panel direction atlas beside a mapped bus stop,
   periodic police/LASTMA booths and shared procedural roadside ads for an
   energy drink, mobile service, cement supplier, and local shops, plus
   lightweight high-voltage pylon/wire geometry. Commercial footprints receive
@@ -96,6 +98,9 @@ it without replacing existing ONE WORLD gameplay or offline map systems.
   state, and `map_packs/` intact. These visuals are extensions, not replacements.
 - Runtime map geometry is supplied by the offline OSM packs. Named signs are
   shown only when the local OSM feature has a usable name and relevant tag.
+- Maryland gantry placement follows the local OSM one-way main road near its
+  mapped bus stop; its destination labels are procedural set dressing, not
+  official traffic guidance.
 - Generic directional boards, police/LASTMA booth placements, pylon geometry,
   and billboard placements are procedural set dressing; they are not claims of
   surveyed real-world positions or official traffic guidance.

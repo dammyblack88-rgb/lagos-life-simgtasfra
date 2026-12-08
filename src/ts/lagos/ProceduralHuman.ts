@@ -47,6 +47,13 @@ const requiredAnimationNames: string[] = [
 	'hit_react'
 ];
 
+const animationAliases: { [name: string]: string[] } = {
+	idle: ['idle', 'standing idle', 'idle breathing', 'stand'],
+	walk: ['walk', 'walking', 'walk cycle'],
+	run: ['run', 'running', 'jog', 'jogging'],
+	sprint: ['sprint', 'sprinting']
+};
+
 interface HumanPalette
 {
 	skin: number;
@@ -597,15 +604,77 @@ export function withRequiredCharacterAnimations(
 	const result = animations.slice();
 	requiredAnimationNames.forEach((name) =>
 	{
-		if (THREE.AnimationClip.findByName(result, name) === null)
+		const matchingClip = findCharacterAnimation(result, name);
+		if (matchingClip === undefined)
 		{
-			const runClip = name === 'walk' ? THREE.AnimationClip.findByName(result, 'run') : null;
-			result.push(runClip === null ?
+			const source = getCharacterAnimationFallback(result, name);
+			result.push(source === undefined ?
 				new THREE.AnimationClip(name, 0.5, []) :
-				new THREE.AnimationClip(name, runClip.duration, runClip.tracks));
+				new THREE.AnimationClip(name, source.duration, source.tracks));
+		}
+		else if (matchingClip.name !== name)
+		{
+			result.push(new THREE.AnimationClip(
+				name,
+				matchingClip.duration,
+				matchingClip.tracks
+			));
 		}
 	});
 	return result;
+}
+
+function findCharacterAnimation(
+	animations: THREE.AnimationClip[],
+	name: string
+): THREE.AnimationClip | undefined
+{
+	const aliases = animationAliases[name] || [name.replace(/_/g, ' ')];
+	return animations.filter((clip) =>
+	{
+		const normalizedName = normalizeAnimationName(clip.name);
+		const nameParts = clip.name.split(/[|/:\\]+/).map(normalizeAnimationName);
+		return aliases.some((alias) =>
+		{
+			const normalizedAlias = normalizeAnimationName(alias);
+			return normalizedName === normalizedAlias ||
+				normalizedName.endsWith(' ' + normalizedAlias) ||
+				nameParts.indexOf(normalizedAlias) !== -1;
+		});
+	})[0];
+}
+
+function getCharacterAnimationFallback(
+	animations: THREE.AnimationClip[],
+	name: string
+): THREE.AnimationClip | undefined
+{
+	if (name === 'sprint')
+	{
+		return findCharacterAnimation(animations, 'run') ||
+			findCharacterAnimation(animations, 'walk') ||
+			findCharacterAnimation(animations, 'sprint');
+	}
+	if (name === 'walk' || name === 'run')
+	{
+		return findCharacterAnimation(animations, name === 'walk' ? 'walk' : 'run') ||
+			findCharacterAnimation(animations, name === 'walk' ? 'run' : 'walk') ||
+			findCharacterAnimation(animations, 'sprint');
+	}
+	if (name === 'start_forward' || name === 'start_walk' ||
+		name === 'start_back_left' || name === 'start_back_right' ||
+		name === 'start_left' || name === 'start_right' || name === 'stop')
+	{
+		return findCharacterAnimation(animations, 'walk') ||
+			findCharacterAnimation(animations, 'run') ||
+			findCharacterAnimation(animations, 'sprint');
+	}
+	return undefined;
+}
+
+function normalizeAnimationName(name: string): string
+{
+	return name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
 function createGaitClip(name: string, duration: number, stride: number): THREE.AnimationClip

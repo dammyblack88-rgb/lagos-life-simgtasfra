@@ -220,6 +220,7 @@ export class RealLagosChunkBuilder implements IUpdatable
 	private marylandGeneratorModel: THREE.Group;
 	private marylandGeneratorLoadStarted: boolean = false;
 	private marylandGeneratorLoadCallbacks: (() => void)[] = [];
+	private marylandGeneratorOwnedCount: number = 0;
 
 	constructor(
 		world: World,
@@ -713,6 +714,22 @@ export class RealLagosChunkBuilder implements IUpdatable
 		this.enqueueBuildingFacades(chunk, root, enqueue, content.buildings);
 		this.enqueueMarylandGenerators(chunk, root, enqueue, content.buildings);
 		this.enqueueProceduralBusinesses(chunk, root, enqueue, content.robberySites);
+	}
+
+	public setMarylandGeneratorOwnedCount(count: number): void
+	{
+		if (this.district !== 'maryland')
+		{
+			return;
+		}
+		this.marylandGeneratorOwnedCount = Math.max(0, Math.floor(count));
+		this.world.graphicsWorld.traverse((object) =>
+		{
+			if (object.name === 'Maryland_Generator_Indicator')
+			{
+				object.visible = this.marylandGeneratorOwnedCount > 0;
+			}
+		});
 	}
 
 	public enqueueImportedAssetModels(
@@ -2902,6 +2919,18 @@ export class RealLagosChunkBuilder implements IUpdatable
 						clone.updateMatrixWorld(true);
 						const scaledBounds = new THREE.Box3().setFromObject(clone);
 						clone.position.y -= scaledBounds.min.y;
+						const indicator = new THREE.Mesh(
+							new THREE.SphereGeometry(0.06 / scale, 8, 6),
+							new THREE.MeshBasicMaterial({ color: 0xffb347 })
+						);
+						indicator.name = 'Maryland_Generator_Indicator';
+						indicator.position.set(
+							(bounds.min.x + bounds.max.x) / 2,
+							bounds.max.y + 0.08 / scale,
+							(bounds.min.z + bounds.max.z) / 2
+						);
+						indicator.visible = this.marylandGeneratorOwnedCount > 0;
+						clone.add(indicator);
 					}
 					else
 					{

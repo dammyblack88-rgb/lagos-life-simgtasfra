@@ -1,0 +1,6 @@
+[build]
+  command = "npm run build && npm run prepare:deploy"
+  publish = "dist/site"
+
+[build.environment]
+  NODE_VERSION = "18"

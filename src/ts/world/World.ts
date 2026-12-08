@@ -7,7 +7,9 @@ import { CameraOperator } from '../core/CameraOperator';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass';
 import { FXAAShader  } from 'three/examples/jsm/shaders/FXAAShader';
+import { GammaCorrectionShader } from 'three/examples/jsm/shaders/GammaCorrectionShader';
 
 import { Detector } from '../../lib/utils/Detector';
 import { Stats } from '../../lib/utils/Stats';
@@ -171,6 +173,7 @@ export class World
 		this.renderer.setSize(window.innerWidth, window.innerHeight);
 		this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
 		this.renderer.toneMappingExposure = 1.15;
+		this.renderer.outputEncoding = THREE.sRGBEncoding;
 		this.renderer.shadowMap.enabled = false;
 		this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -193,7 +196,15 @@ export class World
 
 		// Passes
 		let renderPass = new RenderPass( this.graphicsWorld, this.camera );
+		let bloomPass = new UnrealBloomPass(
+			new THREE.Vector2(window.innerWidth, window.innerHeight),
+			0.22,
+			0.3,
+			0.88
+		);
 		let fxaaPass = new ShaderPass( FXAAShader );
+		let outputPass = new ShaderPass( GammaCorrectionShader );
+		bloomPass.enabled = false;
 
 		// FXAA
 		fxaaPass.material['uniforms'].resolution.value.x = 1 / ( window.innerWidth * pixelRatio );
@@ -203,7 +214,9 @@ export class World
 		this.composer = new EffectComposer( this.renderer );
 		this.composer.setPixelRatio(pixelRatio);
 		this.composer.addPass( renderPass );
+		this.composer.addPass( bloomPass );
 		this.composer.addPass( fxaaPass );
+		this.composer.addPass( outputPass );
 		this.composer.setSize(window.innerWidth, window.innerHeight);
 
 		// Physics
@@ -250,13 +263,15 @@ export class World
 					1 / (window.innerWidth * pixelRatio),
 					1 / (window.innerHeight * pixelRatio)
 				);
+				bloomPass.enabled = tier === 'Ultra PBR Mode';
 				this.params.Graphics_Tier = tier;
 				this.params.FXAA = tier === 'Ultra PBR Mode';
 				this.params.Shadows = tier !== 'Dev Mode';
 			}
 		);
 		this.registerUpdatable(this.graphicsTierManager);
-		this.graphicsTierManager.setTier(options.graphicsTier || 'Ultra PBR Mode');
+		this.graphicsTierManager.setTier(options.graphicsTier || 'Balanced Mode');
+		this.graphicsTierManager.setAutoQualityEnabled(true);
 		this.smartChunkQueue = new SmartChunkQueue(this.graphicsWorld);
 		this.assetLoader = new AssetLoader(this.smartChunkQueue);
 		this.surfaceTextures = new LagosSurfaceTextures(this.graphicsTierManager);
@@ -309,6 +324,10 @@ export class World
 			options.mapData,
 			options.offlineProcedural === true
 		);
+		if (this.district === 'maryland')
+		{
+			this.lagosGameplayManager.syncMarylandGeneratorVisual();
+		}
 		this.lagosRegion01 = new LagosRegion01(this, this.realLagosChunkBuilder);
 		this.contactShadows = new LagosContactShadows(this);
 		this.lagosTrafficManager = new LagosTrafficManager(this, options.roadGraph);
@@ -605,7 +624,11 @@ export class World
 	public updatePhysics(timeStep: number): void
 	{
 		// Step the physics world
-		this.physicsWorld.step(this.physicsFrameTime, timeStep);
+		this.physicsWorld.step(
+			this.physicsFrameTime,
+			Math.max(0, Math.min(timeStep, 0.05)),
+			3
+		);
 
 		this.characters.forEach((char) => {
 			if (this.isOutOfBounds(char.characterCapsule.body.position))

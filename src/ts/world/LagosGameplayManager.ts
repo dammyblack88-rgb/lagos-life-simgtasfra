@@ -23,6 +23,9 @@ import { LagosRobberySite } from '../lagos/RealLagosChunkBuilder';
 import { GlobalLifeSystem } from '../lagos/GlobalLifeSystem';
 import { World } from './World';
 import { LagosWaypoint } from './LagosMapFrame';
+import { loadSave, SliceSave } from '../../slice/save';
+import { buyCatalogItem, CatalogPurchaseResult } from '../../slice/marketLoop';
+import { createMarketPanel } from '../../slice/marketPanel';
 
 interface HitchState
 {
@@ -126,6 +129,13 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 	private landmarkName: string = 'No named landmark nearby';
 	private radarPosition: THREE.Vector3 = new THREE.Vector3();
 	private radarTargetPosition: THREE.Vector3 = new THREE.Vector3();
+	private marketPanel: ReturnType<typeof createMarketPanel>;
+	private sliceSave: SliceSave = {
+		version: 1,
+		naira: 0,
+		inventory: {},
+		activeEffects: {}
+	};
 	public readonly marketCatalog: MarketItem[] = [
 		{ id: 'generator', name: 'Generator', price: 45000, marketTags: ['ikeja', 'oshodi', 'maryland'] },
 		{ id: 'laptop', name: 'Laptop', price: 180000, marketTags: ['ikeja', 'oshodi'] },
@@ -172,6 +182,30 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 		this.world = world;
 		this.enabled = enabled;
 		this.life = life;
+		if (world.district === 'maryland')
+		{
+			this.sliceSave = loadSave(life === undefined ? this.fallbackWallet : life.walletNgn);
+			if (life !== undefined)
+			{
+				life.walletNgn = this.sliceSave.naira;
+				const savedGeneratorFuel = this.sliceSave.activeEffects.generatorFuel;
+				if (savedGeneratorFuel !== undefined)
+				{
+					life.generatorFuelSeconds = Math.max(life.generatorFuelSeconds, savedGeneratorFuel);
+				}
+			}
+			else
+			{
+				this.fallbackWallet = this.sliceSave.naira;
+			}
+			Object.keys(this.sliceSave.inventory).forEach((id) =>
+			{
+				if ((this.sliceSave.inventory[id] || 0) > 0)
+				{
+					this.ownedMarketItems.add(id as MarketItem['id']);
+				}
+			});
+		}
 		this.hud = new LagosHUD(enabled);
 		this.hud.setActionHandler((action) => this.onHudAction(action));
 		this.hud.setCombatAttackHandler(() => this.performMeleeAttack());
@@ -195,6 +229,21 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 				}
 			}
 		);
+		if (enabled && world.district === 'maryland')
+		{
+			this.marketPanel = createMarketPanel({
+				getItems: () => [{
+					id: 'generator',
+					name: 'Generator',
+					cost: this.marketCatalog.filter((item) => item.id === 'generator')[0].price
+				}],
+				getSave: () => this.getSliceSave(),
+				onBuy: (itemId) => ({
+					ok: itemId === 'generator' && this.buyMarketItem('generator'),
+					reason: 'Insufficient Naira or unavailable item'
+				})
+			});
+		}
 		if (enabled)
 		{
 			document.addEventListener('keydown', this.onRepairKeyDown, true);
@@ -240,6 +289,33 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 	public get wallet(): number
 	{
 		return this.life === undefined ? this.fallbackWallet : this.life.walletNgn;
+	}
+
+	public syncMarylandGeneratorVisual(): void
+	{
+		if (this.world.district === 'maryland' &&
+			this.world.realLagosChunkBuilder !== undefined)
+		{
+			this.world.realLagosChunkBuilder.setMarylandGeneratorOwnedCount(
+				this.sliceSave.inventory.generator || 0
+			);
+		}
+	}
+
+	private getSliceSave(): SliceSave
+	{
+		const inventory = { ...this.sliceSave.inventory };
+		this.ownedMarketItems.forEach((id) =>
+		{
+			inventory[id] = inventory[id] || 1;
+		});
+		this.sliceSave = {
+			...this.sliceSave,
+			naira: this.wallet,
+			inventory,
+			activeEffects: { ...this.sliceSave.activeEffects }
+		};
+		return this.sliceSave;
 	}
 
 	public update(timeStep: number, unscaledTimeStep: number): void
@@ -2216,24 +2292,71 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 
 	public buyMarketItem(id: MarketItem['id']): boolean
 	{
+		if (this.world.district !== 'maryland')
+		{
+			return false;
+		}
 		const item = this.marketCatalog.find((candidate) => candidate.id === id);
 		if (item === undefined)
 		{
 			this.notify('That market item is unavailable.');
 			return false;
 		}
-		if (this.ownedMarketItems.has(item.id))
+		const currentSave = this.getSliceSave();
+		const purchase = buyCatalogItem(
+		item.id,
+		(itemId): CatalogPurchaseResult =>
 		{
-			this.notify('You already own ' + item.name + '.');
+			if (itemId !== item.id) return { ok: false, cost: item.price, apply: () => {} };
+			return {
+				ok: true,
+				cost: item.price,
+				apply: (nextSave) =>
+				{
+					if (this.life !== undefined)
+					{
+						this.life.walletNgn = nextSave.naira;
+						if (item.id === 'generator')
+						{
+							this.life.generatorFuelSeconds = Math.min(
+								10800,
+								this.life.generatorFuelSeconds + 180
+							);
+							nextSave.activeEffects.generatorFuel =
+								this.life.generatorFuelSeconds;
+						}
+						else
+						{
+							nextSave.activeEffects.staminaBoostUntil =
+								Date.now() + (item.id === 'laptop' ? 20 : 10) * 60 * 1000;
+						}
+					}
+					else
+					{
+						this.fallbackWallet = nextSave.naira;
+						if (item.id === 'generator')
+						{
+							nextSave.activeEffects.generatorFuel =
+								(nextSave.activeEffects.generatorFuel || 0) + 180;
+						}
+					}
+					this.ownedMarketItems.add(item.id);
+				}
+			};
+		},
+		currentSave
+		);
+		if (!purchase.ok)
+		{
+		this.notify(purchase.reason === 'insufficient_naira'
+			? 'You need ₦' + item.price.toLocaleString() + ' to buy ' + item.name + '.'
+			: 'That item is unavailable.');
 			return false;
 		}
-		if (!this.spendWallet(item.price))
-		{
-			this.notify('You need ₦' + item.price.toLocaleString() + ' to buy ' + item.name + '.');
-			return false;
-		}
-		this.ownedMarketItems.add(item.id);
+		this.sliceSave = purchase.save;
 		this.notify('Bought ' + item.name + ' for ₦' + item.price.toLocaleString() + '.');
+		this.syncMarylandGeneratorVisual();
+		this.marketPanel?.refresh();
 		if (this.life !== undefined)
 		{
 			this.life.saveProgress();
