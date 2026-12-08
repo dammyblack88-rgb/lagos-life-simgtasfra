@@ -2673,7 +2673,7 @@ export class RealLagosChunkBuilder implements IUpdatable
 					});
 					this.world.surfaceTextures.applyWorldScaledUVs(
 						geometry,
-						4,
+						8,
 						chunk.x * 31 + chunk.z * 17 + building.variant
 					);
 					geometry.applyMatrix4(new THREE.Matrix4().setPosition(new THREE.Vector3(

@@ -462,10 +462,20 @@ export class LagosSurfaceTextures
 	{
 		const canvas = this.createCanvas(size);
 		const context = this.getContext(canvas);
-		context.fillStyle = '#93816c';
+		const plaster = context.createLinearGradient(0, 0, 0, size);
+		plaster.addColorStop(0, '#a08f78');
+		plaster.addColorStop(0.7, '#92806b');
+		plaster.addColorStop(1, '#756351');
+		context.fillStyle = plaster;
 		context.fillRect(0, 0, size, size);
-		this.drawAggregate(context, size, 1200, '#d9c4a4', 'rgba(38,33,28,.15)');
-		const columns = 5;
+		this.drawAggregate(
+			context,
+			size,
+			tier === 'Ultra PBR Mode' ? 2200 : 1400,
+			'#d9c4a4',
+			'rgba(38,33,28,.15)'
+		);
+		const columns = 2;
 		const rows = 4;
 		const cellWidth = size / columns;
 		const cellHeight = size / rows;
@@ -473,41 +483,62 @@ export class LagosSurfaceTextures
 		{
 			for (let column = 0; column < columns; column++)
 			{
-				const x = column * cellWidth + cellWidth * 0.21;
-				const y = row * cellHeight + cellHeight * 0.19;
-				const width = cellWidth * 0.58;
+				const x = column * cellWidth + cellWidth * 0.23;
+				const y = row * cellHeight + cellHeight * 0.17;
+				const width = cellWidth * 0.54;
 				const height = cellHeight * 0.58;
-				context.fillStyle = '#54483d';
-				context.fillRect(x - 3, y - 3, width + 6, height + 6);
-				const lit = (row * 7 + column * 11) % (tier === 'Ultra PBR Mode' ? 5 : 11) === 0;
-				context.fillStyle = lit ? '#d29b5d' : '#35434a';
+				context.fillStyle = 'rgba(48,39,32,.64)';
+				context.fillRect(x - 4, y - 4, width + 8, height + 8);
+				context.fillStyle = '#655747';
+				context.fillRect(x - 2, y - 2, width + 4, height + 4);
+				const lit = (row * 7 + column * 11) % 13 === 0;
+				const glass = context.createLinearGradient(x, y, x + width, y + height);
+				glass.addColorStop(0, lit ? '#827760' : '#71818a');
+				glass.addColorStop(0.48, '#4b5c63');
+				glass.addColorStop(1, '#28363b');
+				context.fillStyle = glass;
 				context.fillRect(x, y, width, height);
-				context.fillStyle = lit ? 'rgba(255,201,125,.42)' : 'rgba(165,194,201,.24)';
-				context.fillRect(x + width * 0.12, y + height * 0.1, width * 0.78, Math.max(2, height * 0.07));
-				context.fillStyle = 'rgba(43,38,32,.5)';
-				context.fillRect(x + width * 0.46, y, Math.max(2, width * 0.04), height);
+				context.fillStyle = lit ?
+					'rgba(208,170,113,.25)' : 'rgba(190,211,211,.2)';
+				context.fillRect(x + width * 0.08, y + height * 0.08, width * 0.76, height * 0.045);
+				context.fillStyle = 'rgba(30,34,35,.58)';
+				context.fillRect(x + width * 0.48, y, Math.max(2, width * 0.035), height);
+				context.fillRect(x, y + height * 0.72, width, Math.max(2, height * 0.035));
+				context.fillStyle = 'rgba(222,207,181,.28)';
+				context.fillRect(x - 5, y + height + 3, width + 10, Math.max(2, size * 0.007));
 			}
 		}
-		context.fillStyle = 'rgba(55,46,38,.3)';
-		context.fillRect(0, size * 0.91, size, size * 0.09);
-		context.fillStyle = 'rgba(42,34,27,.18)';
-		for (let index = 0; index < 16; index++)
+		context.fillStyle = 'rgba(47,37,29,.18)';
+		context.fillRect(0, size * 0.94, size, size * 0.06);
+
+		const streakCount = tier === 'Ultra PBR Mode' ? 24 : 14;
+		for (let index = 0; index < streakCount; index++)
+		{
+			const x = 12 + this.random(Math.max(1, size - 24));
+			const y = this.random(Math.floor(size * 0.62));
+			const width = 1 + this.random(Math.max(2, Math.floor(size * 0.008)));
+			const height = size * (0.08 + this.random(24) / 100);
+			const stain = context.createLinearGradient(x, y, x + width, y + height);
+			stain.addColorStop(0, 'rgba(47,37,29,.12)');
+			stain.addColorStop(0.72, 'rgba(47,37,29,.06)');
+			stain.addColorStop(1, 'rgba(47,37,29,0)');
+			context.fillStyle = stain;
+			context.fillRect(x, y, width, height);
+		}
+
+		context.globalAlpha = 0.42;
+		context.strokeStyle = '#514437';
+		context.lineWidth = Math.max(1, size * 0.0015);
+		for (let index = 0; index < 8; index++)
 		{
 			const x = this.random(size);
-			context.fillRect(x, size * 0.7, 2 + this.random(6), size * (0.05 + this.random(0.18)));
+			const y = size * (0.18 + this.random(66) / 100);
+			context.beginPath();
+			context.moveTo(x, y);
+			context.lineTo(x + 2 + this.random(6), y + 3 + this.random(size * 0.07));
+			context.stroke();
 		}
-		context.fillStyle = '#322b25';
-		context.fillRect(0, size * 0.78, size, size * 0.22);
-		for (let column = 0; column < 5; column++)
-		{
-			const x = column * size / 5 + size * 0.04;
-			context.fillStyle = '#161d20';
-			context.fillRect(x, size * 0.83, size * 0.17, size * 0.17);
-			context.fillStyle = '#ba7444';
-			context.fillRect(x + size * 0.018, size * 0.85, size * 0.13, size * 0.1);
-			context.fillStyle = 'rgba(255,215,155,.45)';
-			context.fillRect(x + size * 0.03, size * 0.86, size * 0.08, size * 0.045);
-		}
+		context.globalAlpha = 1;
 		return canvas;
 	}
 

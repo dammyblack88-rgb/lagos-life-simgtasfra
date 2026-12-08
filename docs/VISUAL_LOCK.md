@@ -14,9 +14,12 @@ it without replacing existing ONE WORLD gameplay or offline map systems.
   in Ultra PBR; Dev Mode remains available and keeps shadow maps off.
 - `src/ts/lagos/LagosSurfaceTextures.ts` generates weathered asphalt, concrete,
   facade, terracotta-roof, and corrugated-metal-roof textures. Road detail
-  includes cracks, aggregate, stains, and tire-wear bands. Dev Mode stays at
-  512 px texture resolution; Ultra PBR uses up to 1024 px for albedo and 512 px
-  for detail maps.
+  includes cracks, aggregate, stains, and tire-wear bands. Shared facade
+  albedo combines weathered plaster with restrained, scaled window detail
+  rather than repeated cartoon-sized orange panels. Separate instanced windows
+  and shopfronts remain in the chunk builder. Dev Mode stays at 512 px texture
+  resolution; Ultra PBR uses up to 1024 px for albedo and 512 px for detail
+  maps.
 - `src/ts/lagos/RealLagosChunkBuilder.ts` extends the existing chunk queue with
   OSM-tagged named-place plaques and bus-stop headers, green highway boards,
   periodic police/LASTMA booths and shared procedural roadside ads for an
