@@ -27,6 +27,10 @@ import { hasExistingWalletSave, loadSave, SliceSave, writeSave } from '../../sli
 import { buyCatalogItem, CatalogPurchaseResult } from '../../slice/marketLoop';
 import { createMarketPanel, MarketPanelItem } from '../../slice/marketPanel';
 import { createMarylandHeatBadge } from '../../slice/marylandHeatBadge';
+import {
+	createMarylandSafehouseRoom,
+	MarylandSafehouseRoom
+} from '../../slice/marylandSafehouseRoom';
 
 interface HitchState
 {
@@ -140,6 +144,9 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 	private radarTargetPosition: THREE.Vector3 = new THREE.Vector3();
 	private marketPanel: ReturnType<typeof createMarketPanel>;
 	private updateMarylandHeatBadge?: (wantedLevel: number) => void;
+	private safehouseRoom?: MarylandSafehouseRoom;
+	private safehouseInside: boolean = false;
+	private safehouseReturnPosition?: THREE.Vector3;
 	private marketPreviousTimeScale: number = 1;
 	private marketQuotes: { [id: string]: MarketQuote } = {};
 	private sliceSave: SliceSave = {
@@ -246,6 +253,10 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 		if (enabled && world.district === 'maryland')
 		{
 			this.updateMarylandHeatBadge = createMarylandHeatBadge();
+			this.safehouseRoom = createMarylandSafehouseRoom(
+				world.graphicsWorld,
+				world.physicsWorld
+			);
 			this.marketPanel = createMarketPanel({
 				getItems: () => this.getMarylandMarketQuotes(),
 				getSave: () => this.getSliceSave(),
@@ -548,6 +559,10 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 				this.bodySwapController.getInteractionPrompt(receiver) : '',
 			'body_swap'
 		);
+		this.setInteractionPrompt(
+			this.getSafehouseRoomPrompt(position),
+			'safehouse'
+		);
 		const evidenceTarget = this.getPlantableEvidenceTarget();
 		this.setInteractionPrompt(
 			evidenceTarget === undefined ?
@@ -659,6 +674,7 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 			street: 2,
 			billboard: 2.5,
 			vehicle: 3,
+			safehouse: 3.25,
 			body_swap: 3.5,
 			robbery: 4,
 			repair: 4.2,
@@ -1239,7 +1255,8 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 			return;
 		}
 		const hidingAtHome = this.wantedStars > 0 &&
-			this.world.constructionManager.isCharacterInsideHome(this.player);
+			(this.safehouseInside ||
+				this.world.constructionManager.isCharacterInsideHome(this.player));
 		if (hidingAtHome)
 		{
 			this.wantedHideSeconds += timeStep;
@@ -1534,6 +1551,10 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 			event.stopImmediatePropagation();
 			return;
 		}
+		if (event.code === 'KeyN' && this.tryToggleSafehouseRoom(event))
+		{
+			return;
+		}
 		if (event.code === 'KeyC' && this.tryPlantEvidence(event))
 		{
 			return;
@@ -1597,6 +1618,69 @@ export class LagosGameplayManager implements IUpdatable, IDanfoBusServices
 			return;
 		}
 		this.tryPickpocket(event);
+	}
+
+	private tryToggleSafehouseRoom(event: KeyboardEvent): boolean
+	{
+		if (this.world.district !== 'maryland' || this.safehouseRoom === undefined ||
+			this.player === undefined ||
+			this.world.inputManager.inputReceiver !== this.player ||
+			this.player.controlledObject !== undefined)
+		{
+			return false;
+		}
+
+		if (this.safehouseInside)
+		{
+			if (this.safehouseReturnPosition === undefined)
+			{
+				throw new Error('The Maryland safehouse exit position is unavailable.');
+			}
+			this.player.setPosition(
+				this.safehouseReturnPosition.x,
+				this.safehouseReturnPosition.y,
+				this.safehouseReturnPosition.z
+			);
+			this.player.resetVelocity();
+			this.safehouseInside = false;
+			this.safehouseReturnPosition = undefined;
+			this.notify('You stepped outside the Maryland safehouse.');
+		}
+		else
+		{
+			const position = this.player.getWorldPosition(new THREE.Vector3());
+			if (!this.safehouseRoom.isNearEntrance(position))
+			{
+				return false;
+			}
+			this.safehouseReturnPosition = position.clone();
+			this.player.setPosition(
+				this.safehouseRoom.interiorPosition.x,
+				this.safehouseRoom.interiorPosition.y,
+				this.safehouseRoom.interiorPosition.z
+			);
+			this.player.resetVelocity();
+			this.safehouseInside = true;
+			this.notify('You entered the Maryland safehouse. Press N to leave.');
+		}
+
+		event.preventDefault();
+		event.stopImmediatePropagation();
+		return true;
+	}
+
+	private getSafehouseRoomPrompt(position: THREE.Vector3): string
+	{
+		if (this.safehouseRoom === undefined)
+		{
+			return '';
+		}
+		if (this.safehouseInside)
+		{
+			return '[N] Leave Maryland safehouse room';
+		}
+		return this.safehouseRoom.isNearEntrance(position) ?
+			'[N] Enter Maryland safehouse room' : '';
 	}
 
 	private readonly onRepairKeyDown = (event: KeyboardEvent): void =>
