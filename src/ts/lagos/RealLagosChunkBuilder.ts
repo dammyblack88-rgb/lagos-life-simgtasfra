@@ -34,6 +34,7 @@ interface RoadSegment
 	name?: string;
 	highway: string;
 	lanes?: number;
+	oneway?: 1 | -1;
 }
 
 interface BuildingFootprint
@@ -178,11 +179,20 @@ export class RealLagosChunkBuilder implements IUpdatable
 	private billboardPosterGeometry: THREE.PlaneGeometry;
 	private shopSignGeometry: THREE.PlaneGeometry;
 	private streetSignGeometry: THREE.PlaneGeometry;
+	private gantryPostGeometry: THREE.BoxGeometry;
+	private gantryBeamGeometry: THREE.BoxGeometry;
+	private gantryBraceGeometry: THREE.BoxGeometry;
+	private gantryBoardGeometry: THREE.BoxGeometry;
+	private gantryLabelGeometry: THREE.BufferGeometry;
 	private windowMaterial: THREE.MeshStandardMaterial;
 	private devWindowMaterial: THREE.MeshBasicMaterial;
 	private balconyGrilleMaterial: THREE.MeshStandardMaterial;
 	private devBalconyGrilleMaterial: THREE.MeshBasicMaterial;
 	private shopSignMaterial: THREE.MeshBasicMaterial;
+	private gantrySteelMaterial: THREE.MeshStandardMaterial;
+	private gantryBoardMaterial: THREE.MeshBasicMaterial;
+	private gantryLabelMaterial: THREE.MeshBasicMaterial;
+	private directionalSignAtlas: THREE.CanvasTexture;
 	private billboardPosterMaterials: THREE.MeshBasicMaterial[] = [];
 	private rooftopTankMaterial: THREE.MeshStandardMaterial;
 	private devRooftopTankMaterial: THREE.MeshBasicMaterial;
@@ -269,6 +279,22 @@ export class RealLagosChunkBuilder implements IUpdatable
 		this.billboardBoardGeometry = new THREE.BoxGeometry(7.2, 3.65, 0.18);
 		this.billboardPosterGeometry = new THREE.PlaneGeometry(6.95, 3.42);
 		this.shopSignGeometry = new THREE.PlaneGeometry(1, 0.34);
+		this.gantryPostGeometry = new THREE.BoxGeometry(0.2, 7.2, 0.2);
+		this.gantryBeamGeometry = new THREE.BoxGeometry(1, 0.24, 0.24);
+		this.gantryBraceGeometry = new THREE.BoxGeometry(1, 0.12, 0.12);
+		this.gantryBoardGeometry = new THREE.BoxGeometry(11.8, 1.25, 0.18);
+		this.gantryLabelGeometry = this.createDirectionalSignLabelGeometry();
+		this.directionalSignAtlas = this.createDirectionalSignAtlas();
+		this.gantrySteelMaterial = new THREE.MeshStandardMaterial({
+			color: 0x626765,
+			metalness: 0.48,
+			roughness: 0.66
+		});
+		this.gantryBoardMaterial = new THREE.MeshBasicMaterial({ color: 0x075536 });
+		this.gantryLabelMaterial = new THREE.MeshBasicMaterial({
+			map: this.directionalSignAtlas,
+			side: THREE.FrontSide
+		});
 		this.billboardPosterMaterials = [0, 1, 2, 3, 4].map((variant) =>
 			new THREE.MeshBasicMaterial({
 				map: this.createRoadsideBillboardTexture(variant),
@@ -451,6 +477,14 @@ export class RealLagosChunkBuilder implements IUpdatable
 			this.billboardPosterGeometry,
 			this.shopSignGeometry,
 			this.streetSignGeometry,
+			this.gantryPostGeometry,
+			this.gantryBeamGeometry,
+			this.gantryBraceGeometry,
+			this.gantryBoardGeometry,
+			this.gantryLabelGeometry,
+			this.gantrySteelMaterial,
+			this.gantryBoardMaterial,
+			this.gantryLabelMaterial,
 			this.whiteMarking,
 			this.yellowMarking,
 			this.barrierBlack,
@@ -487,6 +521,7 @@ export class RealLagosChunkBuilder implements IUpdatable
 		{
 			queue.registerPersistentResource(this.shopSignMaterial.map);
 		}
+		queue.registerPersistentResource(this.directionalSignAtlas);
 		queue.registerPersistentResource(this.rooftopTankMaterial);
 		queue.registerPersistentResource(this.devRooftopTankMaterial);
 		queue.registerPersistentResource(this.marketUmbrellaMaterial);
@@ -513,6 +548,7 @@ export class RealLagosChunkBuilder implements IUpdatable
 		});
 		world.graphicsTierManager.registerWetSurfaceMaterial(this.asphalt);
 		world.sky.csm.setupMaterial(this.asphalt);
+		world.sky.csm.setupMaterial(this.gantrySteelMaterial);
 		world.sky.csm.setupMaterial(this.concrete);
 		world.sky.csm.setupMaterial(this.buildingBatchConcrete);
 		this.buildingMaterials.forEach((material) => world.sky.csm.setupMaterial(material));
@@ -1223,7 +1259,9 @@ export class RealLagosChunkBuilder implements IUpdatable
 								(Number(tags.layer) || 0) > 0,
 							name: tags.name || tags.ref,
 							highway: tags.highway,
-							lanes: Number(tags.lanes) || undefined
+							lanes: Number(tags.lanes) || undefined,
+							oneway: tags.oneway === '-1' ? -1 :
+								tags.oneway === 'yes' || tags.oneway === '1' ? 1 : undefined
 						});
 					}
 				}
@@ -1661,6 +1699,8 @@ export class RealLagosChunkBuilder implements IUpdatable
 			const yellowEdges: Array<{ position: THREE.Vector3; rotation: number; length: number }> = [];
 			const blackStripes: Array<{ position: THREE.Vector3; rotation: number }> = [];
 			const whiteStripes: Array<{ position: THREE.Vector3; rotation: number }> = [];
+			const curbBlackBlocks: Array<{ position: THREE.Vector3; rotation: number; length: number }> = [];
+			const curbWhiteBlocks: Array<{ position: THREE.Vector3; rotation: number; length: number }> = [];
 			const medianBlackStripes: Array<{ position: THREE.Vector3; rotation: number }> = [];
 			const medianWhiteStripes: Array<{ position: THREE.Vector3; rotation: number }> = [];
 			const bridgePiers: THREE.Vector3[] = [];
@@ -1735,6 +1775,30 @@ export class RealLagosChunkBuilder implements IUpdatable
 							length
 						});
 					});
+					if (this.district === 'maryland' && !road.elevated && road.width >= 5.5)
+					{
+						const blockCount = Math.max(1, Math.ceil(length / 3.2));
+						const blockLength = length / blockCount;
+						[-1, 1].forEach((side) =>
+						{
+							for (let block = 0; block < blockCount; block++)
+							{
+								const along = -length / 2 + (block + 0.5) * blockLength;
+								const instance = {
+									position: new THREE.Vector3(
+										centerX + Math.cos(rotation) * along +
+											Math.sin(rotation) * side * (road.width / 2 + 0.07),
+										0.075,
+										centerZ - Math.sin(rotation) * along +
+											Math.cos(rotation) * side * (road.width / 2 + 0.07)
+									),
+									rotation,
+									length: blockLength
+								};
+								(block % 2 === 0 ? curbBlackBlocks : curbWhiteBlocks).push(instance);
+							}
+						});
+					}
 				}
 
 				if (road.elevated)
@@ -1830,6 +1894,10 @@ export class RealLagosChunkBuilder implements IUpdatable
 				this.whiteMarking, whiteDashes, 1);
 			this.addInstanceBatch(root, new THREE.BoxGeometry(1, 0.025, 0.13),
 				this.yellowMarking, yellowEdges, 1, true);
+			this.addInstanceBatch(root, new THREE.BoxGeometry(1, 0.15, 0.22),
+				this.barrierBlack, curbBlackBlocks, 1, true);
+			this.addInstanceBatch(root, new THREE.BoxGeometry(1, 0.15, 0.22),
+				this.barrierWhite, curbWhiteBlocks, 1, true);
 			this.addInstanceBatch(root, new THREE.BoxGeometry(2, 0.7, 0.24),
 				this.barrierBlack, blackStripes, 0);
 			this.addInstanceBatch(root, new THREE.BoxGeometry(2, 0.7, 0.24),
@@ -2799,6 +2867,88 @@ export class RealLagosChunkBuilder implements IUpdatable
 		roads: RoadSegment[]
 	): void
 	{
+		if (this.district === 'maryland')
+		{
+			const signLocation = this.findMarylandSignPosition();
+			if (signLocation === undefined || signLocation.chunkKey !== chunk.key)
+			{
+				return;
+			}
+			enqueue(ChunkAssetPriority.BackgroundProp, () =>
+			{
+				const dx = signLocation.road.end.x - signLocation.road.start.x;
+				const dz = signLocation.road.end.z - signLocation.road.start.z;
+				const span = Math.max(12.2, Math.min(signLocation.road.width + 3.6, 20));
+				const group = new THREE.Group();
+				group.position.set(
+					signLocation.position.x - chunk.x * RealLagosChunkBuilder.chunkSize,
+					0,
+					signLocation.position.z - chunk.z * RealLagosChunkBuilder.chunkSize
+				);
+				group.rotation.y = -Math.atan2(dz, dx) - Math.PI / 2 +
+					(signLocation.road.oneway === -1 ? Math.PI : 0);
+				[-1, 1].forEach((side) =>
+				{
+					const post = new THREE.Mesh(
+						this.gantryPostGeometry,
+						this.gantrySteelMaterial
+					);
+					post.position.set(side * span / 2, 3.6, 0);
+					group.add(post);
+				});
+				const beam = new THREE.Mesh(
+					this.gantryBeamGeometry,
+					this.gantrySteelMaterial
+				);
+				beam.position.y = 7.32;
+				beam.scale.x = span;
+				group.add(beam);
+				const lowerChord = new THREE.Mesh(
+					this.gantryBeamGeometry,
+					this.gantrySteelMaterial
+				);
+				lowerChord.position.y = 6.93;
+				lowerChord.scale.x = span;
+				group.add(lowerChord);
+				[-1, 1].forEach((side) =>
+				{
+					const outerX = side * (span / 2 - 0.16);
+					const innerX = side * (span / 2 - 1.65);
+					const lowerY = 6.93;
+					const upperY = 7.32;
+					const brace = new THREE.Mesh(
+						this.gantryBraceGeometry,
+						this.gantrySteelMaterial
+					);
+					brace.position.set(
+						(outerX + innerX) / 2,
+						(lowerY + upperY) / 2,
+						0
+					);
+					brace.rotation.z = Math.atan2(upperY - lowerY, innerX - outerX);
+					brace.scale.x = Math.sqrt(
+						(innerX - outerX) * (innerX - outerX) +
+							(upperY - lowerY) * (upperY - lowerY)
+					);
+					group.add(brace);
+				});
+
+				const board = new THREE.Mesh(
+					this.gantryBoardGeometry,
+					this.gantryBoardMaterial
+				);
+				board.position.y = 6.2;
+				group.add(board);
+				const labels = new THREE.Mesh(
+					this.gantryLabelGeometry,
+					this.gantryLabelMaterial
+				);
+				labels.position.set(0, 6.2, 0.1);
+				group.add(labels);
+				root.add(group);
+			});
+			return;
+		}
 		if (Math.abs(chunk.x * 13 + chunk.z * 7) % 3 !== 0)
 		{
 			return;
@@ -2858,6 +3008,70 @@ export class RealLagosChunkBuilder implements IUpdatable
 			group.add(label);
 			root.add(group);
 		});
+	}
+
+	private findMarylandSignPosition(): {
+		chunkKey: string;
+		road: RoadSegment;
+		position: ProjectedPoint;
+	} | undefined
+	{
+		let nearest: {
+			chunkKey: string;
+			road: RoadSegment;
+			position: ProjectedPoint;
+		} | undefined;
+		let nearestStopDistance = Number.POSITIVE_INFINITY;
+		Object.keys(this.chunkContents).forEach((chunkKey) =>
+		{
+			const content = this.chunkContents[chunkKey];
+			if (content.busStops.length === 0)
+			{
+				return;
+			}
+			const majorRoads = content.roads.filter((road) =>
+				!road.elevated &&
+				(road.highway === 'motorway' || road.highway === 'trunk' ||
+					road.highway === 'primary')
+			);
+			const directedMajorRoads = majorRoads.filter((road) =>
+				road.oneway !== undefined
+			);
+			const signRoads = directedMajorRoads.length === 0 ?
+				majorRoads : directedMajorRoads;
+			signRoads.forEach((road) =>
+			{
+				const roadX = road.end.x - road.start.x;
+				const roadZ = road.end.z - road.start.z;
+				const roadLengthSquared = roadX * roadX + roadZ * roadZ;
+				if (roadLengthSquared < 64)
+				{
+					return;
+				}
+				content.busStops.forEach((stop) =>
+				{
+					const offsetX = stop.position.x - road.start.x;
+					const offsetZ = stop.position.z - road.start.z;
+					const along = Math.max(0, Math.min(1,
+						(offsetX * roadX + offsetZ * roadZ) / roadLengthSquared
+					));
+					const position = {
+						x: road.start.x + along * roadX,
+						z: road.start.z + along * roadZ
+					};
+					const stopDistance = Math.sqrt(
+						(position.x - stop.position.x) * (position.x - stop.position.x) +
+							(position.z - stop.position.z) * (position.z - stop.position.z)
+					);
+					if (stopDistance <= 140 && stopDistance < nearestStopDistance)
+					{
+						nearestStopDistance = stopDistance;
+						nearest = { chunkKey, road, position };
+					}
+				});
+			});
+		});
+		return nearest;
 	}
 
 	private enqueuePoliceBooth(
@@ -3122,6 +3336,109 @@ export class RealLagosChunkBuilder implements IUpdatable
 				root.add(plaque);
 			});
 		});
+	}
+
+	private createDirectionalSignAtlas(): THREE.CanvasTexture
+	{
+		const canvas = document.createElement('canvas');
+		canvas.width = 768;
+		canvas.height = 128;
+		const context = canvas.getContext('2d');
+		if (context === null)
+		{
+			throw new Error('Unable to create the Maryland direction-sign atlas.');
+		}
+		const destinations = ['MARYLAND', 'IKEJA', 'IKORODU RD'];
+		destinations.forEach((destination, index) =>
+		{
+			const left = index * 256;
+			context.fillStyle = '#087542';
+			context.fillRect(left, 0, 256, 128);
+			context.strokeStyle = '#e2dfd3';
+			context.lineWidth = 4;
+			context.strokeRect(left + 3, 3, 250, 122);
+			context.strokeStyle = '#ffffff';
+			context.lineWidth = 7;
+			context.lineCap = 'square';
+			context.beginPath();
+			if (index === 0)
+			{
+				context.moveTo(left + 47, 64);
+				context.lineTo(left + 20, 64);
+				context.lineTo(left + 32, 52);
+				context.moveTo(left + 20, 64);
+				context.lineTo(left + 32, 76);
+			}
+			else if (index === 1)
+			{
+				context.moveTo(left + 33, 78);
+				context.lineTo(left + 33, 50);
+				context.lineTo(left + 21, 62);
+				context.moveTo(left + 33, 50);
+				context.lineTo(left + 45, 62);
+			}
+			else
+			{
+				context.moveTo(left + 19, 64);
+				context.lineTo(left + 46, 64);
+				context.lineTo(left + 34, 52);
+				context.moveTo(left + 46, 64);
+				context.lineTo(left + 34, 76);
+			}
+			context.stroke();
+			context.fillStyle = '#ffffff';
+			context.font = 'bold ' + (index === 2 ? 21 : 23) + 'px Arial';
+			context.textAlign = 'center';
+			context.textBaseline = 'middle';
+			context.fillText(destination, left + 150, 64, 190);
+		});
+		const texture = new THREE.CanvasTexture(canvas);
+		texture.encoding = THREE.sRGBEncoding;
+		texture.minFilter = THREE.LinearMipmapLinearFilter;
+		texture.magFilter = THREE.LinearFilter;
+		texture.generateMipmaps = true;
+		texture.needsUpdate = true;
+		texture.name = 'Maryland_Direction_Sign_Atlas';
+		return texture;
+	}
+
+	private createDirectionalSignLabelGeometry(): THREE.BufferGeometry
+	{
+		const panelWidth = 3.82;
+		const positions: number[] = [];
+		const uvs: number[] = [];
+		const indices: number[] = [];
+		for (let panel = 0; panel < 3; panel++)
+		{
+			const left = -panelWidth * 1.5 + panel * panelWidth;
+			const right = left + panelWidth;
+			const bottom = -0.5;
+			const top = 0.5;
+			const firstVertex = panel * 4;
+			positions.push(
+				left, bottom, 0,
+				right, bottom, 0,
+				right, top, 0,
+				left, top, 0
+			);
+			uvs.push(
+				panel / 3, 1,
+				(panel + 1) / 3, 1,
+				(panel + 1) / 3, 0,
+				panel / 3, 0
+			);
+			indices.push(
+				firstVertex, firstVertex + 1, firstVertex + 2,
+				firstVertex, firstVertex + 2, firstVertex + 3
+			);
+		}
+		const geometry = new THREE.BufferGeometry();
+		geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+		geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+		geometry.setIndex(indices);
+		geometry.computeVertexNormals();
+		geometry.name = 'Maryland_Direction_Sign_Labels';
+		return geometry;
 	}
 
 	private createMapLabel(
