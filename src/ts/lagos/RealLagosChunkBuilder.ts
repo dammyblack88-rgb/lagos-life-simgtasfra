@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader';
 import { AssetInstanceTransform } from '../world/AssetLoader';
 import { ChunkAssetEnqueuer, ChunkAssetPriority, ChunkCoordinates, SmartChunkQueue } from '../world/SmartChunkQueue';
 import { World } from '../world/World';
@@ -215,6 +216,10 @@ export class RealLagosChunkBuilder implements IUpdatable
 	private businessBodyMaterials: { [kind: string]: THREE.MeshStandardMaterial } = {};
 	private businessRoofMaterials: { [kind: string]: THREE.MeshStandardMaterial } = {};
 	private businessSignMaterials: { [kind: string]: THREE.MeshBasicMaterial } = {};
+	private marylandGeneratorLoader: GLTFLoader;
+	private marylandGeneratorModel: THREE.Group;
+	private marylandGeneratorLoadStarted: boolean = false;
+	private marylandGeneratorLoadCallbacks: (() => void)[] = [];
 
 	constructor(
 		world: World,
@@ -227,6 +232,7 @@ export class RealLagosChunkBuilder implements IUpdatable
 		this.district = district;
 		this.mapData = mapData;
 		this.offlineProcedural = offlineProcedural;
+		this.marylandGeneratorLoader = new GLTFLoader();
 		this.mapInspector = mapData === undefined ? undefined : new OfflineMapInspector(mapData);
 		if (mapData !== undefined && Array.isArray(mapData.groundTiles))
 		{
@@ -705,6 +711,7 @@ export class RealLagosChunkBuilder implements IUpdatable
 		this.enqueueBuildingBatch(chunk, root, enqueue, content.buildings);
 		this.enqueueBuildingPlaques(chunk, root, enqueue, content.buildings);
 		this.enqueueBuildingFacades(chunk, root, enqueue, content.buildings);
+		this.enqueueMarylandGenerators(chunk, root, enqueue, content.buildings);
 		this.enqueueProceduralBusinesses(chunk, root, enqueue, content.robberySites);
 	}
 
@@ -2857,6 +2864,85 @@ export class RealLagosChunkBuilder implements IUpdatable
 				plaque.position.set(localX, 1.85, localZ);
 				root.add(plaque);
 			});
+		});
+	}
+
+	private enqueueMarylandGenerators(
+		chunk: ChunkCoordinates,
+		root: THREE.Group,
+		enqueue: ChunkAssetEnqueuer,
+		buildings: BuildingFootprint[]
+	): void
+	{
+		if (this.district !== 'maryland' || buildings.length === 0 ||
+			root.getObjectByName('Maryland_Generator_Models') !== undefined)
+		{
+			return;
+		}
+
+		enqueue(ChunkAssetPriority.StreetFurniture, () =>
+		{
+			if (root.getObjectByName('Maryland_Generator_Models') !== undefined)
+			{
+				return;
+			}
+			const addGenerators = (): void =>
+			{
+				const generators = new THREE.Group();
+				generators.name = 'Maryland_Generator_Models';
+				buildings.slice(0, 2).forEach((building, index) =>
+				{
+					const clone = this.marylandGeneratorModel.clone(true);
+					const bounds = new THREE.Box3().setFromObject(clone);
+					const size = bounds.getSize(new THREE.Vector3());
+					if (size.y > 0)
+					{
+						const scale = 2.1 / size.y;
+						clone.scale.setScalar(scale);
+						clone.updateMatrixWorld(true);
+						const scaledBounds = new THREE.Box3().setFromObject(clone);
+						clone.position.y -= scaledBounds.min.y;
+					}
+					else
+					{
+						clone.position.y = 0;
+					}
+
+					const localX = building.center.x - chunk.x * RealLagosChunkBuilder.chunkSize;
+					const localZ = building.center.z - chunk.z * RealLagosChunkBuilder.chunkSize;
+					const side = index === 0 ? -1 : 1;
+					clone.position.x = localX + side * (building.width / 2 + 1.35);
+					clone.position.z = localZ + (index === 0 ? building.depth * 0.15 :
+						-building.depth * 0.15);
+					clone.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+					generators.add(clone);
+				});
+				root.add(generators);
+			};
+
+			if (this.marylandGeneratorModel !== undefined)
+			{
+				addGenerators();
+				return;
+			}
+			if (this.marylandGeneratorLoadStarted)
+			{
+				this.marylandGeneratorLoadCallbacks.push(addGenerators);
+				return;
+			}
+			this.marylandGeneratorLoadStarted = true;
+			this.marylandGeneratorLoader.load(
+				'/models/generator.glb',
+				(gltf) =>
+				{
+					this.marylandGeneratorModel = gltf.scene as THREE.Group;
+					addGenerators();
+					this.marylandGeneratorLoadCallbacks.forEach((callback) => callback());
+					this.marylandGeneratorLoadCallbacks = [];
+				},
+				undefined,
+				(error) => console.error('Unable to load Maryland generator model.', error)
+			);
 		});
 	}
 
