@@ -190,3 +190,29 @@ manifest-format change was introduced.
 ### Remote/phone working constraint
 - The user may continue this project from ChatGPT on a phone without access to the Windows development machine. Repository text changes can be prepared against GitHub, but browser gameplay, Blender renders, local builds, and hardware performance cannot be claimed as tested without a machine/CI environment that actually runs them.
 - Keep this log updated with exact commit SHAs, test results, and the next resumable task.
+
+
+## 2026-12-09 — Procedural locomotion refinement (verification pending)
+
+### Changes
+- `src/ts/lagos/ProceduralHuman.ts`
+  - Added a small alternating pelvis yaw and opposing torso yaw to generated walk, run, and sprint clips.
+  - Added subtle alternating shoulder sway to complement the existing arm swing.
+  - Kept the existing leg, knee, elbow, foot-roll, player physics, and input-controller tracks unchanged.
+- `src/ts/lagos/ProceduralHuman.test.ts`
+  - Added assertions that generated walk clips contain pelvis/torso counter-rotation and both shoulder tracks.
+  - Added loop-endpoint checks for the four new tracks.
+
+### GitHub commits
+- Source: `11d931aad31d9415391c80eb2e51ee746e5ab765`
+- Tests: `a3691b00d0a49da50d7668fe232fcb9e199c71dd`
+
+### Verification status
+- Source and test changes are committed to `main`.
+- Local TypeScript compilation, animation tests, production build, and in-browser motion review have **not yet been run** for this change.
+- Do not describe the animation as visually approved or verified until those checks are completed.
+
+### Next action
+- On the development PC, pull the latest `main` with `git pull --ff-only origin main`.
+- Run `npm run test:character-animations`, `npx tsc --noEmit -p tsconfig.json`, and `npm run build`.
+- Review walk/run/sprint in the running game. If the new shoulder sway or torso twist looks exaggerated, tune it conservatively rather than removing the established rig or changing player physics.
