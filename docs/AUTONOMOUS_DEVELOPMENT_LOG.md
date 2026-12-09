@@ -168,3 +168,25 @@ manifest-format change was introduced.
   systems.
 - No device-performance test has been run on the Intel HD 530 target; no browser
   render is claimed by this checkpoint.
+
+
+## 2026-12-09 — Phone-continuity handover
+
+### Repository checkpoint
+- Confirmed by the user from the active Windows checkout: branch `main`, remote `origin` points to `https://github.com/dammyblack88-rgb/lagos-life-simgtasfra.git`, working tree clean.
+- Local `HEAD` and `origin/main` both point to `36d4d882afa69698d43cef2eb8c3766d1ae6753f` (`Checkpoint: integrate Lagos suya cart and market anchor`).
+- OpenCode did not produce any repository changes. No user work was discarded.
+- User confirmed the development server compiled and the game page loaded in the browser. Detailed gameplay, asset placement, collision, and visual quality remain unverified.
+
+### Resume instructions
+1. Treat commit `36d4d882afa69698d43cef2eb8c3766d1ae6753f` as the verified repository baseline.
+2. If resuming on the Windows checkout after this handover commit, run `git pull --ff-only origin main` before making changes. Do not reset or force-push.
+3. Keep using the existing Three.js/TypeScript/Cannon.js/Yuka project and the existing Blender 5.3 asset pipeline. Do not create a replacement project or migrate frameworks.
+4. First verify the deterministic Mende Market Maryland suya-cart anchor and its collision behavior in the running game. The page loading successfully is not proof that these details work.
+5. Next highest-impact visual task: inspect and improve the procedural character locomotion/upper-body animation while preserving the existing player controller, skeleton compatibility, and input fixes.
+6. Run the repository's relevant checks: `npx tsc --noEmit -p tsconfig.json`, `npm run verify:assets`, `npm run test:story-migration`, `npm run test:character-animations`, and `npm run build`. Report failures honestly.
+7. After each coherent, tested milestone, commit and push to the existing `main` branch. Never force-push or overwrite unrelated work.
+
+### Remote/phone working constraint
+- The user may continue this project from ChatGPT on a phone without access to the Windows development machine. Repository text changes can be prepared against GitHub, but browser gameplay, Blender renders, local builds, and hardware performance cannot be claimed as tested without a machine/CI environment that actually runs them.
+- Keep this log updated with exact commit SHAs, test results, and the next resumable task.
