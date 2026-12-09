@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { withRequiredCharacterAnimations } from './ProceduralHuman';
+import { createLocomotionClips, withRequiredCharacterAnimations } from './ProceduralHuman';
 
 function assertEqual(
 	actual: number | boolean | string,
@@ -55,5 +55,34 @@ assertEqual(
 	0,
 	'Missing authored combat clips remain empty'
 );
+
+function findTrack(clip: THREE.AnimationClip, name: string): THREE.KeyframeTrack | undefined
+{
+	return clip.tracks.filter((track) => track.name === name)[0];
+}
+
+const generatedWalk = THREE.AnimationClip.findByName(createLocomotionClips(), 'walk')!;
+const pelvisYaw = findTrack(generatedWalk, 'Human_Pelvis.rotation[y]');
+const torsoYaw = findTrack(generatedWalk, 'Human_Torso.rotation[y]');
+const leftShoulder = findTrack(generatedWalk, 'Human_Shoulder_-1.rotation[z]');
+const rightShoulder = findTrack(generatedWalk, 'Human_Shoulder_1.rotation[z]');
+
+assertEqual(pelvisYaw !== undefined, true, 'Generated gait includes pelvis counter-rotation');
+assertEqual(torsoYaw !== undefined, true, 'Generated gait includes torso counter-rotation');
+assertEqual(leftShoulder !== undefined, true, 'Generated gait animates the left shoulder');
+assertEqual(rightShoulder !== undefined, true, 'Generated gait animates the right shoulder');
+
+[pelvisYaw, torsoYaw, leftShoulder, rightShoulder].forEach((track, index) =>
+{
+	if (track !== undefined)
+	{
+		const values = track.values as ArrayLike<number>;
+		assertEqual(
+			Math.abs(values[0] - values[values.length - 1]) < 0.00001,
+			true,
+			'Generated gait track ' + index + ' loops without a value discontinuity'
+		);
+	}
+});
 
 console.log('Character animation alias checks passed.');
