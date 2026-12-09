@@ -1,0 +1,44 @@
+{
+  "id": "lagos_suya_cart",
+  "category": "markets",
+  "region": "NG_LAGOS",
+  "districts": [
+    "oshodi",
+    "maryland",
+    "surulere",
+    "third_mainland_bridge",
+    "lagos_lagoon"
+  ],
+  "tags": [
+    "market",
+    "stall",
+    "suya",
+    "grill",
+    "food",
+    "roadside"
+  ],
+  "visual_glb": "SOURCES/output/lagos_suya_cart.glb",
+  "collision_glb": "SOURCES/output/lagos_suya_cart_collision.glb",
+  "collision": {
+    "shape": "box",
+    "halfExtents": [0.75, 0.6, 0.55],
+    "offset": [0.0, 0.6, 0.0]
+  },
+  "normalize": true,
+  "preload": false,
+  "budgets": {
+    "max_triangles": 4000,
+    "max_materials": 8,
+    "max_images": 0,
+    "max_textures": 0,
+    "max_meshes": 4,
+    "max_animations": 0,
+    "max_skin_joints": 0,
+    "max_bytes": 524288
+  },
+  "attribution": {
+    "author": "ONE WORLD procedural asset factory",
+    "license": "MIT",
+    "source": "Original procedural geometry authored for this project; no third-party artwork or scanned data."
+  }
+}

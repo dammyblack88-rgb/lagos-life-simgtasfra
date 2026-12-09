@@ -22,6 +22,8 @@ export class InputManager implements IUpdatable
 	public boundOnKeyDown: (evt: any) => void;
 	public boundOnKeyUp: (evt: any) => void;
 	private pointerLockFallbackReported: boolean = false;
+	private heldKeyCodes: string[] = [];
+	private heldMouseButtons: number[] = [];
 	
 	constructor(world: World, domElement: HTMLElement)
 	{
@@ -51,6 +53,14 @@ export class InputManager implements IUpdatable
 		document.addEventListener('wheel', this.boundOnMouseWheelMove, false);
 		document.addEventListener('pointerlockchange', this.boundOnPointerlockChange, false);
 		document.addEventListener('pointerlockerror', this.boundOnPointerlockError, false);
+		window.addEventListener('blur', () => this.clearHeldInput(), false);
+		document.addEventListener('visibilitychange', () =>
+		{
+			if (document.hidden)
+			{
+				this.clearHeldInput();
+			}
+		}, false);
 		
 		// Keys
 		document.addEventListener('keydown', this.boundOnKeyDown, false);
@@ -90,9 +100,14 @@ export class InputManager implements IUpdatable
 		}
 		else
 		{
+			const wasLocked = this.isLocked;
 			this.domElement.removeEventListener('mousemove', this.boundOnMouseMove, false);
 			this.domElement.removeEventListener('mouseup', this.boundOnMouseUp, false);
 			this.isLocked = false;
+			if (wasLocked)
+			{
+				this.clearHeldInput();
+			}
 		}
 	}
 
@@ -103,6 +118,11 @@ export class InputManager implements IUpdatable
 
 	public onMouseDown(event: MouseEvent): void
 	{
+		if (this.heldMouseButtons.indexOf(event.button) === -1)
+		{
+			this.heldMouseButtons.push(event.button);
+		}
+
 		if (this.pointerLock)
 		{
 			try
@@ -154,6 +174,8 @@ export class InputManager implements IUpdatable
 
 	public onMouseUp(event: MouseEvent): void
 	{
+		this.heldMouseButtons = this.heldMouseButtons.filter((button) => button !== event.button);
+
 		if (!this.pointerLock)
 		{
 			this.domElement.removeEventListener('mousemove', this.boundOnMouseMove, false);
@@ -168,6 +190,11 @@ export class InputManager implements IUpdatable
 
 	public onKeyDown(event: KeyboardEvent): void
 	{
+		if (this.heldKeyCodes.indexOf(event.code) === -1)
+		{
+			this.heldKeyCodes.push(event.code);
+		}
+
 		if (this.inputReceiver !== undefined)
 		{
 			this.inputReceiver.handleKeyboardEvent(event, event.code, true);
@@ -176,10 +203,35 @@ export class InputManager implements IUpdatable
 
 	public onKeyUp(event: KeyboardEvent): void
 	{
+		this.heldKeyCodes = this.heldKeyCodes.filter((code) => code !== event.code);
+
 		if (this.inputReceiver !== undefined)
 		{
 			this.inputReceiver.handleKeyboardEvent(event, event.code, false);
 		}
+	}
+
+	private clearHeldInput(): void
+	{
+		const receiver = this.inputReceiver;
+		if (receiver !== undefined)
+		{
+			this.heldKeyCodes.forEach((code) =>
+			{
+				receiver.handleKeyboardEvent(new KeyboardEvent('keyup', { code }), code, false);
+			});
+			this.heldMouseButtons.forEach((button) =>
+			{
+				receiver.handleMouseButton(
+					new MouseEvent('mouseup', { button }),
+					'mouse' + button,
+					false
+				);
+			});
+		}
+
+		this.heldKeyCodes.length = 0;
+		this.heldMouseButtons.length = 0;
 	}
 
 	public onMouseWheelMove(event: WheelEvent): void

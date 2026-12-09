@@ -1,7 +1,7 @@
 ﻿import * as THREE from 'three';
 import * as CANNON from 'cannon';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader';
-import { AssetInstanceTransform } from '../world/AssetLoader';
+import { AssetInstanceTransform, WorldAssetCollision } from '../world/AssetLoader';
 import { ChunkAssetEnqueuer, ChunkAssetPriority, ChunkCoordinates, SmartChunkQueue } from '../world/SmartChunkQueue';
 import { World } from '../world/World';
 import {
@@ -126,6 +126,30 @@ interface LagoonBoat
 	travelsAlongZ: boolean;
 }
 
+interface MarketAnchor
+{
+	position: ProjectedPoint;
+	rotationY: number;
+	scale: number;
+	chunkKey: string;
+	name: string;
+}
+
+interface MarketAnchorBounds
+{
+	minX: number;
+	maxX: number;
+	minZ: number;
+	maxZ: number;
+}
+
+interface ManifestCollisionTarget
+{
+	x: number;
+	z: number;
+	chunkKey: string;
+}
+
 const districtCenters: { [district: string]: DistrictCenter } = {
 	oshodi: { latitude: 6.5568, longitude: 3.3488 },
 	maryland: { latitude: 6.5712865, longitude: 3.3645255 },
@@ -149,6 +173,8 @@ export class RealLagosChunkBuilder implements IUpdatable
 	private mapInspector: OfflineMapInspector;
 	private chunkContents: { [key: string]: ChunkContent } = {};
 	private collisionBodies: { [key: string]: CANNON.Body[] } = {};
+	private marketAnchor: MarketAnchor | undefined;
+	private marketAnchorColliders: { [key: string]: CANNON.Body } = {};
 	private groundChunks: { [key: string]: GroundChunkResource } = {};
 	private groundTilePaths: { [key: string]: string } = {};
 	private waterTexture: THREE.CanvasTexture;
@@ -784,6 +810,7 @@ export class RealLagosChunkBuilder implements IUpdatable
 				0.65,
 				'roadside'
 			);
+			this.addMarketAnchorAsset(imported, root, chunk);
 			this.queueManifestChunkAsset(
 				imported,
 				root,
@@ -845,6 +872,7 @@ export class RealLagosChunkBuilder implements IUpdatable
 		const bodies = this.collisionBodies[chunk.key] || [];
 		bodies.forEach((body) => this.world.physicsWorld.remove(body));
 		delete this.collisionBodies[chunk.key];
+		delete this.marketAnchorColliders[chunk.key];
 		delete this.groundChunks[chunk.key];
 		this.lagoonBoats = this.lagoonBoats.filter((boat) =>
 			boat.chunkKey !== chunk.key
@@ -1095,6 +1123,80 @@ export class RealLagosChunkBuilder implements IUpdatable
 		);
 	}
 
+	private addMarketAnchorAsset(
+		parent: THREE.Group,
+		root: THREE.Group,
+		chunk: ChunkCoordinates
+	): void
+	{
+		const anchor = this.marketAnchor;
+		if (anchor === undefined || anchor.chunkKey !== chunk.key)
+		{
+			return;
+		}
+		const records = this.world.assetLoader.getAssetRecords('markets');
+		let recordId: string | undefined;
+		let collision: WorldAssetCollision | undefined;
+		for (let index = 0; index < records.length; index++)
+		{
+			if (records[index].id === 'lagos_suya_cart')
+			{
+				recordId = records[index].id;
+				collision = records[index].collision;
+				break;
+			}
+		}
+		if (recordId === undefined)
+		{
+			for (let index = 0; index < records.length; index++)
+			{
+				const tags = records[index].tags || [];
+				for (let tagIndex = 0; tagIndex < tags.length; tagIndex++)
+				{
+					if (tags[tagIndex].toLowerCase().indexOf('suya') >= 0)
+					{
+						recordId = records[index].id;
+						collision = records[index].collision;
+						break;
+					}
+				}
+				if (recordId !== undefined)
+				{
+					break;
+				}
+			}
+		}
+		if (recordId === undefined)
+		{
+			return;
+		}
+		const instanceName = 'Market_Anchor_Suya_Cart_' + chunk.key;
+		if (root.getObjectByName(instanceName) !== undefined)
+		{
+			return;
+		}
+		const size = RealLagosChunkBuilder.chunkSize;
+		this.loadManifestChunkAsset(
+			recordId,
+			parent,
+			root,
+			new THREE.Vector3(
+				anchor.position.x - chunk.x * size,
+				0,
+				anchor.position.z - chunk.z * size
+			),
+			anchor.rotationY,
+			anchor.scale,
+			instanceName,
+			collision,
+			{
+				x: anchor.position.x,
+				z: anchor.position.z,
+				chunkKey: chunk.key
+			}
+		);
+	}
+
 	private loadManifestChunkAsset(
 		modelId: string,
 		parent: THREE.Group,
@@ -1102,7 +1204,9 @@ export class RealLagosChunkBuilder implements IUpdatable
 		position: THREE.Vector3,
 		rotationY: number,
 		scale: number,
-		instanceName: string
+		instanceName: string,
+		collision?: WorldAssetCollision,
+		collisionTarget?: ManifestCollisionTarget
 	): void
 	{
 		this.world.assetLoader.loadAsset(modelId).then(() =>
@@ -1122,10 +1226,77 @@ export class RealLagosChunkBuilder implements IUpdatable
 				}],
 				instanceName
 			);
+			if (collision !== undefined && collisionTarget !== undefined)
+			{
+				this.addManifestAssetCollider(
+					collision,
+					collisionTarget,
+					rotationY,
+					scale
+				);
+			}
 		}).catch((error) =>
 		{
 			console.error('Unable to stream manifest asset ' + modelId + '.', error);
 		});
+	}
+
+	private addManifestAssetCollider(
+		collision: WorldAssetCollision,
+		target: ManifestCollisionTarget,
+		rotationY: number,
+		scale: number
+	): void
+	{
+		if (collision.shape !== undefined && collision.shape !== 'box')
+		{
+			return;
+		}
+		const halfExtents = collision.halfExtents;
+		if (halfExtents === undefined || halfExtents.length !== 3)
+		{
+			return;
+		}
+		const existing = this.marketAnchorColliders[target.chunkKey];
+		if (existing !== undefined)
+		{
+			this.world.physicsWorld.remove(existing);
+			const bodies = this.collisionBodies[target.chunkKey];
+			if (bodies !== undefined)
+			{
+				const existingIndex = bodies.indexOf(existing);
+				if (existingIndex >= 0)
+				{
+					bodies.splice(existingIndex, 1);
+				}
+			}
+			delete this.marketAnchorColliders[target.chunkKey];
+		}
+		const halfX = Math.max(0.05, Number(halfExtents[0]) || 0) * scale;
+		const halfY = Math.max(0.05, Number(halfExtents[1]) || 0) * scale;
+		const halfZ = Math.max(0.05, Number(halfExtents[2]) || 0) * scale;
+		const offset = collision.offset !== undefined && collision.offset.length === 3 ?
+			collision.offset : [0, halfY, 0];
+		const offsetX = (Number(offset[0]) || 0) * scale;
+		const offsetY = (Number(offset[1]) || 0) * scale;
+		const offsetZ = (Number(offset[2]) || 0) * scale;
+		const cosine = Math.cos(rotationY);
+		const sine = Math.sin(rotationY);
+		const body = new CANNON.Body({ mass: 0 });
+		body.addShape(new CANNON.Box(new CANNON.Vec3(halfX, halfY, halfZ)));
+		body.position.set(
+			target.x + offsetX * cosine + offsetZ * sine,
+			offsetY,
+			target.z - offsetX * sine + offsetZ * cosine
+		);
+		body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), rotationY);
+		this.world.physicsWorld.addBody(body);
+		this.marketAnchorColliders[target.chunkKey] = body;
+		const bodies = this.collisionBodies[target.chunkKey];
+		if (bodies !== undefined)
+		{
+			bodies.push(body);
+		}
 	}
 
 	private removeChunkVisual(root: THREE.Group, name: string): void
@@ -1306,6 +1477,231 @@ export class RealLagosChunkBuilder implements IUpdatable
 				}
 			}
 		});
+		this.resolveMarketAnchor();
+	}
+
+	private resolveMarketAnchor(): void
+	{
+		if (this.marketAnchor !== undefined)
+		{
+			return;
+		}
+
+		let marketName: string | undefined;
+		let marketPosition: ProjectedPoint | undefined;
+		let marketBounds: MarketAnchorBounds | undefined;
+		let marketElement: OfflineMapElement | undefined;
+		let nearestSpawnDistance = Number.POSITIVE_INFINITY;
+		this.mapData.elements.forEach((element) =>
+		{
+			const tags = element.tags;
+			if (tags === undefined || typeof tags.highway === 'string')
+			{
+				return;
+			}
+			const name = typeof tags.name === 'string' ? tags.name :
+				typeof tags['name:en'] === 'string' ? tags['name:en'] : undefined;
+			const isMarket = tags.amenity === 'marketplace' ||
+				(name !== undefined && /market/i.test(name));
+			if (!isMarket)
+			{
+				return;
+			}
+			const position = this.getElementCenter(element);
+			if (position === undefined)
+			{
+				return;
+			}
+			const deltaX = position.x - 64;
+			const deltaZ = position.z - 64;
+			const distance = deltaX * deltaX + deltaZ * deltaZ;
+			if (distance < nearestSpawnDistance)
+			{
+				nearestSpawnDistance = distance;
+				marketName = name || tags.amenity || 'Lagos market';
+				marketPosition = position;
+				marketBounds = this.getElementBounds(element, position);
+				marketElement = element;
+			}
+		});
+		if (marketPosition === undefined || marketBounds === undefined ||
+			marketElement === undefined)
+		{
+			return;
+		}
+
+		const boundsMargin = 1.5;
+		const anchorChunk = this.chunkForPoint(marketPosition);
+		let bestPosition: ProjectedPoint | undefined;
+		let bestRotationY = 0;
+		let bestDistance = Number.POSITIVE_INFINITY;
+		for (let offsetX = -2; offsetX <= 2; offsetX++)
+		{
+			for (let offsetZ = -2; offsetZ <= 2; offsetZ++)
+			{
+				const content = this.chunkContents[
+					(anchorChunk.x + offsetX) + ',' + (anchorChunk.z + offsetZ)
+				];
+				if (content === undefined)
+				{
+					continue;
+				}
+				content.roads.forEach((road) =>
+				{
+					if (road.elevated || road.width > 10 ||
+						road.highway === 'motorway' || road.highway === 'trunk')
+					{
+						return;
+					}
+					const deltaX = road.end.x - road.start.x;
+					const deltaZ = road.end.z - road.start.z;
+					const length = Math.sqrt(deltaX * deltaX + deltaZ * deltaZ);
+					if (length < 18)
+					{
+						return;
+					}
+					const unitX = deltaX / length;
+					const unitZ = deltaZ / length;
+					const normalX = -unitZ;
+					const normalZ = unitX;
+					const samples = Math.max(1, Math.floor(length / 4));
+					for (let index = 0; index <= samples; index++)
+					{
+						const along = length * index / samples;
+						const roadX = road.start.x + unitX * along;
+						const roadZ = road.start.z + unitZ * along;
+						const side = (marketPosition.x - roadX) * normalX +
+							(marketPosition.z - roadZ) * normalZ >= 0 ? 1 : -1;
+						const shoulder = road.width / 2 + 2.1;
+						const candidateX = roadX + normalX * side * shoulder;
+						const candidateZ = roadZ + normalZ * side * shoulder;
+						if (candidateX >= marketBounds.minX - boundsMargin &&
+							candidateX <= marketBounds.maxX + boundsMargin &&
+							candidateZ >= marketBounds.minZ - boundsMargin &&
+							candidateZ <= marketBounds.maxZ + boundsMargin)
+						{
+							continue;
+						}
+						if (this.isPointInsideBuilding(candidateX, candidateZ, 1.5))
+						{
+							continue;
+						}
+						const candidateDeltaX = candidateX - marketPosition.x;
+						const candidateDeltaZ = candidateZ - marketPosition.z;
+						const distance = Math.sqrt(
+							candidateDeltaX * candidateDeltaX +
+							candidateDeltaZ * candidateDeltaZ
+						);
+						if (distance > 40 || distance >= bestDistance)
+						{
+							continue;
+						}
+						bestDistance = distance;
+						bestPosition = { x: candidateX, z: candidateZ };
+						bestRotationY = -Math.atan2(deltaZ, deltaX);
+					}
+				});
+			}
+		}
+		if (bestPosition === undefined)
+		{
+			return;
+		}
+		const chunk = this.chunkForPoint(bestPosition);
+		this.marketAnchor = {
+			position: bestPosition,
+			rotationY: bestRotationY,
+			scale: 0.8,
+			chunkKey: chunk.key,
+			name: marketName || 'Lagos market'
+		};
+	}
+
+	private getElementCenter(element: OfflineMapElement): ProjectedPoint | undefined
+	{
+		if (element.type === 'node' && typeof element.lat === 'number' &&
+			typeof element.lon === 'number')
+		{
+			return this.project({ lat: element.lat, lon: element.lon });
+		}
+		const geometry = this.getElementGeometry(element);
+		if (geometry !== undefined && geometry.length > 0)
+		{
+			let x = 0;
+			let z = 0;
+			geometry.forEach((point) =>
+			{
+				const projected = this.project(point);
+				x += projected.x;
+				z += projected.z;
+			});
+			return { x: x / geometry.length, z: z / geometry.length };
+		}
+		if (element.center !== undefined)
+		{
+			return this.project(element.center);
+		}
+		return undefined;
+	}
+
+	private getElementBounds(
+		element: OfflineMapElement,
+		fallback: ProjectedPoint
+	): MarketAnchorBounds
+	{
+		const geometry = this.getElementGeometry(element);
+		if (geometry === undefined || geometry.length === 0)
+		{
+			return {
+				minX: fallback.x - 2,
+				maxX: fallback.x + 2,
+				minZ: fallback.z - 2,
+				maxZ: fallback.z + 2
+			};
+		}
+		let minX = Number.POSITIVE_INFINITY;
+		let maxX = Number.NEGATIVE_INFINITY;
+		let minZ = Number.POSITIVE_INFINITY;
+		let maxZ = Number.NEGATIVE_INFINITY;
+		geometry.forEach((point) =>
+		{
+			const projected = this.project(point);
+			minX = Math.min(minX, projected.x);
+			maxX = Math.max(maxX, projected.x);
+			minZ = Math.min(minZ, projected.z);
+			maxZ = Math.max(maxZ, projected.z);
+		});
+		return { minX, maxX, minZ, maxZ };
+	}
+
+	private isPointInsideBuilding(x: number, z: number, margin: number): boolean
+	{
+		const chunk = this.chunkForPoint({ x, z });
+		for (let offsetX = -1; offsetX <= 1; offsetX++)
+		{
+			for (let offsetZ = -1; offsetZ <= 1; offsetZ++)
+			{
+				const content = this.chunkContents[
+					(chunk.x + offsetX) + ',' + (chunk.z + offsetZ)
+				];
+				if (content === undefined)
+				{
+					continue;
+				}
+				for (let index = 0; index < content.buildings.length; index++)
+				{
+					const building = content.buildings[index];
+					if (Math.abs(x - building.center.x) <=
+						building.width / 2 + margin &&
+						Math.abs(z - building.center.z) <=
+						building.depth / 2 + margin)
+					{
+						return true;
+					}
+				}
+			}
+		}
+		return false;
 	}
 
 	private getElementGeometry(element: OSMWay): OSMPoint[] | undefined
@@ -1694,11 +2090,16 @@ export class RealLagosChunkBuilder implements IUpdatable
 		const priority = road.elevated ?
 			ChunkAssetPriority.StructureCollider :
 			ChunkAssetPriority.GroundCollider;
+		const seamOverlap = this.world.district === 'maryland' ? 0.2 : 0;
 
 		enqueue(priority, () =>
 		{
 			const body = new CANNON.Body({ mass: 0 });
-			body.addShape(new CANNON.Box(new CANNON.Vec3(length / 2, height / 2, road.width / 2)));
+			body.addShape(new CANNON.Box(new CANNON.Vec3(
+				(length + seamOverlap) / 2,
+				height / 2,
+				road.width / 2
+			)));
 			body.position.set(centerX, localPosition.y, centerZ);
 			body.quaternion.setFromAxisAngle(new CANNON.Vec3(0, 1, 0), rotation);
 			this.world.physicsWorld.addBody(body);

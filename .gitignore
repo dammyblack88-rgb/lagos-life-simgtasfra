@@ -41,6 +41,11 @@ npm-debug.log*
 .blendcache_*/
 /renders/
 
+# Asset factory generated intermediates; source scripts and published public assets stay trackable.
+tools/asset_factory/OUTPUT/
+tools/asset_factory/MANIFEST/
+tools/asset_factory/SOURCES/output/
+
 # Unity-generated state (source assets and project settings remain trackable).
 [Ll]ibrary/
 [Tt]emp/

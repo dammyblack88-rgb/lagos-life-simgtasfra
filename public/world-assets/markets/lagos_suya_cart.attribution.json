@@ -1,0 +1,27 @@
+{
+  "asset_id": "lagos_suya_cart",
+  "category": "markets",
+  "region": "NG_LAGOS",
+  "districts": [
+    "oshodi",
+    "maryland",
+    "surulere",
+    "third_mainland_bridge",
+    "lagos_lagoon"
+  ],
+  "author": "ONE WORLD procedural asset factory",
+  "license": "MIT",
+  "source": "Original procedural geometry authored for this project; no third-party artwork or scanned data.",
+  "source_file": "C:\\Users\\acer\\Downloads\\lagos-life-simgtasfra-main\\lagos-life-simgtasfra-main\\tools\\asset_factory\\SOURCES\\lagos_suya_cart.asset.json",
+  "visual": {
+    "file": "world-assets/markets/lagos_suya_cart.glb",
+    "sha256": "ec2ebbc42e0c3ac1a048093c9422f56790f410aa9afbf6b19ce5f27609cb9873",
+    "triangles": 696,
+    "materials": 6
+  },
+  "collision": {
+    "file": "public/world-assets/markets/collision_lagos_suya_cart.glb",
+    "sha256": "6b14b7c45f28f518cad230b5d5fa709616e960be8fb4989d0105857caeaab391",
+    "triangles": 12
+  }
+}

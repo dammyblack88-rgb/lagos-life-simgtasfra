@@ -67,6 +67,7 @@ export class Character extends THREE.Object3D implements IWorldEntity
 	public rayCastLength: number = 0.57;
 	public raySafeOffset: number = 0.03;
 	public groundProbeDistance: number = 0.28;
+	public walkableGroundNormalY: number = 0.65;
 	public wantsToJump: boolean = false;
 	public initJumpSpeed: number = -1;
 	public groundImpactData: GroundImpactData = new GroundImpactData();
@@ -646,12 +647,21 @@ export class Character extends THREE.Object3D implements IWorldEntity
 	public rotateModel(): void
 	{
 		this.lookAt(this.position.x + this.orientation.x, this.position.y + this.orientation.y, this.position.z + this.orientation.z);
-		this.tiltContainer.rotation.z = (-this.angularVelocity * 2.3 * this.velocity.length());
-		this.tiltContainer.position.setY((Math.cos(Math.abs(this.angularVelocity * 2.3 * this.velocity.length())) / 2) - 0.5);
+		const lean = Math.max(
+			-0.12,
+			Math.min(0.12, -this.angularVelocity * 2.3 * this.velocity.length())
+		);
+		this.tiltContainer.rotation.z = lean;
+		this.tiltContainer.position.setY((Math.cos(Math.abs(lean) * 2) / 2) - 0.5);
 	}
 
 	public jump(initJumpSpeed: number = -1): void
 	{
+		if (!this.rayHasHit || this.rayResult.body === null)
+		{
+			return;
+		}
+
 		this.wantsToJump = true;
 		this.initJumpSpeed = initJumpSpeed;
 	}
@@ -990,7 +1000,10 @@ export class Character extends THREE.Object3D implements IWorldEntity
 			collisionFilterMask: CollisionGroups.Default,
 			skipBackfaces: true
 		};
-		this.rayHasHit = this.world.physicsWorld.raycastClosest(start, end, rayCastOptions, this.rayResult);
+		const hasHit = this.world.physicsWorld.raycastClosest(start, end, rayCastOptions, this.rayResult);
+		this.rayHasHit = hasHit &&
+			this.rayResult.body !== null &&
+			this.rayResult.hitNormalWorld.y >= this.walkableGroundNormalY;
 	}
 
 	public physicsPostStep(body: CANNON.Body, character: Character): void
@@ -1099,27 +1112,28 @@ export class Character extends THREE.Object3D implements IWorldEntity
 		// Jumping
 		if (character.wantsToJump)
 		{
-			// If initJumpSpeed is set
-			if (character.initJumpSpeed > -1)
+			const groundBody = character.rayHasHit ? character.rayResult.body : null;
+			if (groundBody !== null)
 			{
-				// Flatten velocity
-				body.velocity.y = 0;
-				let speed = Math.max(character.velocitySimulator.position.length() * 4, character.initJumpSpeed);
-				body.velocity = Utils.cannonVector(character.orientation.clone().multiplyScalar(speed));
-			}
-			else {
-				// Moving objects compensation
-				let add = new CANNON.Vec3();
-				character.rayResult.body.getVelocityAtWorldPoint(character.rayResult.hitPointWorld, add);
-				body.velocity.vsub(add, body.velocity);
+				if (character.initJumpSpeed > -1)
+				{
+					body.velocity.y = 0;
+					let speed = Math.max(character.velocitySimulator.position.length() * 4, character.initJumpSpeed);
+					body.velocity = Utils.cannonVector(character.orientation.clone().multiplyScalar(speed));
+				}
+				else
+				{
+					const platformVelocity = new CANNON.Vec3();
+					groundBody.getVelocityAtWorldPoint(character.rayResult.hitPointWorld, platformVelocity);
+					body.velocity.vsub(platformVelocity, body.velocity);
+				}
+
+				body.velocity.y += 4;
+				body.position.y += character.raySafeOffset * 2;
 			}
 
-			// Add positive vertical velocity 
-			body.velocity.y += 4;
-			// Move above ground by 2x safe offset value
-			body.position.y += character.raySafeOffset * 2;
-			// Reset flag
 			character.wantsToJump = false;
+			character.initJumpSpeed = -1;
 		}
 
 		if (groundedAndSnapped)

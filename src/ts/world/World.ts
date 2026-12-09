@@ -798,7 +798,7 @@ export class World
 		gltf.scene.traverse((child) => {
 			if (child.hasOwnProperty('userData'))
 			{
-				if (child.type === 'Mesh')
+				if (child.isMesh)
 				{
 					Utils.setupMeshProperties(child);
 					this.sky.csm.setupMaterial(child.material);

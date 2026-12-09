@@ -12,6 +12,7 @@ from pathlib import Path
 
 
 FACTORY_ROOT = Path(__file__).resolve().parent
+REPO_ROOT = FACTORY_ROOT.parent.parent
 RAW_ASSETS = FACTORY_ROOT / "RAW_ASSETS"
 V2_ASSETS = FACTORY_ROOT / "V2_GLOBAL_EDITION"
 OUTPUT = FACTORY_ROOT / "OUTPUT"
@@ -19,9 +20,10 @@ PLAYABLE_GAME = OUTPUT / "PLAYABLE_GAME"
 MANIFEST_DIR = FACTORY_ROOT / "MANIFEST"
 WORLD_MANIFEST = MANIFEST_DIR / "world_manifest.json"
 STATE_FILE = MANIFEST_DIR / ".auto_pipeline_state.json"
+SOURCES_DIR = FACTORY_ROOT / "SOURCES"
 GAME_ROOT = Path(os.environ.get(
     "ONE_WORLD_GAME_ROOT",
-    r"C:\Users\acer\Documents\lagos-open-world"
+    str(REPO_ROOT)
 ))
 PUBLIC_ROOT = GAME_ROOT / "public"
 PUBLIC_ASSETS = PUBLIC_ROOT / "world-assets"
@@ -68,6 +70,347 @@ def file_hash(path):
         for block in iter(lambda: source.read(1024 * 1024), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+DEFAULT_BUDGETS = {
+    "max_triangles": 8000,
+    "max_materials": 8,
+    "max_images": 4,
+    "max_textures": 4,
+    "max_meshes": 16,
+    "max_animations": 0,
+    "max_skin_joints": 0,
+    "max_bytes": 2 * 1024 * 1024,
+}
+
+
+def read_glb_json(path):
+    path = Path(path)
+    data = path.read_bytes()
+    if len(data) < 20 or data[0:4] != b"glTF":
+        raise RuntimeError("Not a binary glTF (GLB) file: " + str(path))
+    version = int.from_bytes(data[4:8], "little")
+    if version != 2:
+        raise RuntimeError("Only glTF 2.0 GLB files are supported: " + str(path))
+    json_length = int.from_bytes(data[12:16], "little")
+    json_type = data[16:20]
+    if json_type != b"JSON":
+        raise RuntimeError("GLB JSON chunk is missing: " + str(path))
+    try:
+        return json.loads(data[20:20 + json_length].decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise RuntimeError("GLB JSON chunk is invalid: " + str(path)) from error
+
+
+def glb_stats(path):
+    path = Path(path)
+    document = read_glb_json(path)
+    accessors = document.get("accessors", [])
+    meshes = document.get("meshes", [])
+    triangles = 0
+    primitives = 0
+    for mesh in meshes:
+        for primitive in mesh.get("primitives", []):
+            primitives += 1
+            if "indices" in primitive:
+                index = primitive["indices"]
+                if 0 <= index < len(accessors):
+                    triangles += accessors[index].get("count", 0) // 3
+            elif "POSITION" in primitive.get("attributes", {}):
+                position = primitive["attributes"]["POSITION"]
+                if 0 <= position < len(accessors):
+                    triangles += accessors[position].get("count", 0) // 3
+
+    minimum = None
+    maximum = None
+    for mesh in meshes:
+        for primitive in mesh.get("primitives", []):
+            position = primitive.get("attributes", {}).get("POSITION")
+            if position is None or not (0 <= position < len(accessors)):
+                continue
+            accessor = accessors[position]
+            if "min" in accessor and "max" in accessor:
+                if minimum is None:
+                    minimum = list(accessor["min"])
+                    maximum = list(accessor["max"])
+                else:
+                    minimum = [min(a, b) for a, b in zip(minimum, accessor["min"])]
+                    maximum = [max(a, b) for a, b in zip(maximum, accessor["max"])]
+
+    skins = document.get("skins", [])
+    joint_count = sum(len(skin.get("joints", [])) for skin in skins)
+    return {
+        "path": str(path),
+        "bytes": path.stat().st_size,
+        "sha256": file_hash(path),
+        "nodes": len(document.get("nodes", [])),
+        "meshes": len(meshes),
+        "primitives": primitives,
+        "triangles": triangles,
+        "materials": len(document.get("materials", [])),
+        "images": len(document.get("images", [])),
+        "textures": len(document.get("textures", [])),
+        "animations": len(document.get("animations", [])),
+        "skins": len(skins),
+        "skin_joints": joint_count,
+        "bounds_min": minimum,
+        "bounds_max": maximum,
+    }
+
+
+def validate_glb(path, budgets=None):
+    merged = dict(DEFAULT_BUDGETS)
+    if budgets:
+        merged.update(budgets)
+    stats = glb_stats(path)
+    problems = []
+    checks = [
+        ("triangles", "max_triangles"),
+        ("materials", "max_materials"),
+        ("images", "max_images"),
+        ("textures", "max_textures"),
+        ("meshes", "max_meshes"),
+        ("animations", "max_animations"),
+        ("skin_joints", "max_skin_joints"),
+        ("bytes", "max_bytes"),
+    ]
+    for key, budget_key in checks:
+        limit = merged.get(budget_key)
+        if isinstance(limit, (int, float)) and stats[key] > limit:
+            problems.append(
+                key + " " + str(stats[key]) + " exceeds budget " + str(limit)
+            )
+    return stats, problems
+
+
+def resolve_factory_path(value, metadata_path):
+    if not isinstance(value, str) or not value:
+        raise RuntimeError("A required asset path is missing from the metadata.")
+    candidate = Path(value)
+    if candidate.is_absolute():
+        return candidate
+    factory_candidate = (FACTORY_ROOT / candidate).resolve()
+    if factory_candidate.exists():
+        return factory_candidate
+    return (metadata_path.parent / candidate).resolve()
+
+
+def run_blender_source(source_script, output_glb, collision_output=None):
+    if not BLENDER.is_file():
+        raise RuntimeError("Blender executable not found: " + str(BLENDER))
+    source_script = Path(source_script)
+    output_glb = Path(output_glb)
+    if not source_script.is_file():
+        raise RuntimeError("Blender source script not found: " + str(source_script))
+    output_glb.parent.mkdir(parents=True, exist_ok=True)
+    command = [
+        str(BLENDER),
+        "--background",
+        "--python",
+        str(source_script),
+        "--",
+        "--output",
+        str(output_glb),
+    ]
+    if collision_output is not None:
+        Path(collision_output).parent.mkdir(parents=True, exist_ok=True)
+        command.extend(["--collision-output", str(collision_output)])
+    completed = subprocess.run(
+        command,
+        capture_output=True,
+        text=True,
+        timeout=600,
+        check=False,
+    )
+    if completed.returncode != 0 or not output_glb.is_file():
+        raise RuntimeError(
+            "Blender source build failed for " + str(source_script) + "\n"
+            + completed.stdout[-5000:] + "\n" + completed.stderr[-5000:]
+        )
+    if collision_output is not None and not Path(collision_output).is_file():
+        raise RuntimeError("Blender did not write the collision GLB.")
+    print(completed.stdout[-2000:])
+
+
+def merge_manifest_record(record):
+    manifest = read_json(
+        PUBLIC_MANIFEST,
+        {"schema_version": 1, "project": "ONE_WORLD", "assets": []},
+    )
+    if not isinstance(manifest, dict):
+        raise RuntimeError("The public world manifest has an invalid shape.")
+    assets = manifest.get("assets")
+    if not isinstance(assets, list):
+        assets = []
+    replaced = False
+    for index, asset in enumerate(assets):
+        if isinstance(asset, dict) and asset.get("id") == record["id"]:
+            assets[index] = record
+            replaced = True
+            break
+    if not replaced:
+        assets.append(record)
+    manifest["schema_version"] = 1
+    manifest["project"] = "ONE_WORLD"
+    manifest["assets"] = assets
+    manifest["updated_utc"] = utc_now()
+    write_json_atomic(PUBLIC_MANIFEST, manifest)
+    write_json_atomic(WORLD_MANIFEST, manifest)
+    return len(assets)
+
+
+def integrate_asset(metadata_path, dry_run=False):
+    metadata_path = Path(metadata_path).resolve()
+    metadata = read_json(metadata_path, None)
+    if not isinstance(metadata, dict):
+        raise RuntimeError("Integration metadata must be a JSON object: " + str(metadata_path))
+
+    def required_string(key):
+        value = metadata.get(key)
+        if not isinstance(value, str) or not value.strip():
+            raise RuntimeError("Integration metadata is missing '" + key + "'.")
+        return value.strip()
+
+    asset_id = required_string("id")
+    category = required_string("category")
+    region = metadata.get("region") or "NG_LAGOS"
+    districts = metadata.get("districts")
+    if not isinstance(districts, list):
+        districts = list(DEFAULT_LAGOS_DISTRICTS) if region == "NG_LAGOS" else []
+    tags = metadata.get("tags")
+    if not isinstance(tags, list) or not tags:
+        tags = [category]
+    budgets = dict(DEFAULT_BUDGETS)
+    if isinstance(metadata.get("budgets"), dict):
+        budgets.update(metadata["budgets"])
+
+    visual_source = resolve_factory_path(metadata.get("visual_glb"), metadata_path)
+    if not visual_source.is_file():
+        raise RuntimeError("Visual GLB does not exist: " + str(visual_source))
+
+    staged_visual = OUTPUT / category / (asset_id + ".glb")
+    if metadata.get("normalize", True):
+        run_blender_export(visual_source, staged_visual, offline=False)
+    else:
+        staged_visual.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(visual_source, staged_visual)
+
+    visual_stats, visual_problems = validate_glb(staged_visual, budgets)
+    collision_source = None
+    collision_stats = None
+    collision_problems = []
+    if metadata.get("collision_glb"):
+        collision_source = resolve_factory_path(metadata["collision_glb"], metadata_path)
+        if not collision_source.is_file():
+            raise RuntimeError("Collision GLB does not exist: " + str(collision_source))
+        collision_budgets = dict(DEFAULT_BUDGETS)
+        collision_budgets.update({
+            "max_triangles": 64,
+            "max_materials": 1,
+            "max_images": 0,
+            "max_textures": 0,
+            "max_animations": 0,
+            "max_skin_joints": 0,
+        })
+        collision_stats, collision_problems = validate_glb(
+            collision_source, collision_budgets
+        )
+
+    problems = visual_problems + collision_problems
+    if problems:
+        raise RuntimeError(
+            "Asset validation failed for " + asset_id + ":\n- " + "\n- ".join(problems)
+        )
+
+    if dry_run:
+        print(json.dumps({
+            "dry_run": True,
+            "id": asset_id,
+            "category": category,
+            "visual": visual_stats,
+            "collision": collision_stats,
+            "districts": districts,
+            "tags": tags,
+        }, indent=2))
+        return
+
+    public_relative = Path("world-assets") / category / staged_visual.name
+    public_visual = PUBLIC_ROOT / public_relative
+    copy_if_changed(staged_visual, public_visual, visual_stats["sha256"])
+
+    attribution = metadata.get("attribution")
+    if not isinstance(attribution, dict):
+        attribution = {}
+    record = {
+        "id": asset_id,
+        "category": category,
+        "region": region,
+        "districts": districts,
+        "tags": tags,
+        "file": (Path("public") / public_relative).as_posix(),
+        "url": "/public/" + public_relative.as_posix(),
+        "sha256": visual_stats["sha256"],
+        "size_bytes": visual_stats["bytes"],
+        "preload": bool(metadata.get("preload", False)),
+        "source_file": str(metadata_path),
+        "license": attribution.get("license"),
+        "author": attribution.get("author"),
+        "derived_from": attribution.get("source"),
+    }
+    if metadata.get("chunk"):
+        record["chunk"] = metadata["chunk"]
+    if isinstance(metadata.get("collision"), dict):
+        record["collision"] = metadata["collision"]
+
+    if collision_source is not None:
+        collision_public_relative = (
+            Path("world-assets") / category / ("collision_" + asset_id + ".glb")
+        )
+        collision_destination = PUBLIC_ROOT / collision_public_relative
+        copy_if_changed(
+            collision_source,
+            collision_destination,
+            collision_stats["sha256"],
+        )
+        record["collision_file"] = (
+            Path("public") / collision_public_relative
+        ).as_posix()
+        record["collision_url"] = "/public/" + collision_public_relative.as_posix()
+        record["collision_sha256"] = collision_stats["sha256"]
+        record["collision_size_bytes"] = collision_stats["bytes"]
+
+    attribution_document = {
+        "asset_id": asset_id,
+        "category": category,
+        "region": region,
+        "districts": districts,
+        "author": attribution.get("author"),
+        "license": attribution.get("license"),
+        "source": attribution.get("source"),
+        "source_file": str(metadata_path),
+        "visual": {
+            "file": public_relative.as_posix(),
+            "sha256": visual_stats["sha256"],
+            "triangles": visual_stats["triangles"],
+            "materials": visual_stats["materials"],
+        },
+        "collision": None if collision_stats is None else {
+            "file": record.get("collision_file"),
+            "sha256": collision_stats["sha256"],
+            "triangles": collision_stats["triangles"],
+        },
+    }
+    attribution_path = public_visual.with_name(
+        public_visual.stem + ".attribution.json"
+    )
+    write_json_atomic(attribution_path, attribution_document)
+
+    total = merge_manifest_record(record)
+    print(
+        "Integrated " + asset_id + " as " + category +
+        " (" + str(visual_stats["triangles"]) + " triangles, " +
+        str(visual_stats["materials"]) + " materials); manifest assets: " + str(total)
+    )
 
 
 def safe_slug(value):
@@ -643,9 +986,33 @@ def main():
     mode.add_argument("--once", action="store_true", help="Process current inputs and publish.")
     mode.add_argument("--publish-only", action="store_true", help="Publish existing OUTPUT assets without processing inputs.")
     parser.add_argument("--offline", action="store_true", help="Use only local Blender processing and procedural PBR fallbacks.")
+    parser.add_argument("--build-source", metavar="SCRIPT", help="Run one Blender source script and write its visual GLB.")
+    parser.add_argument("--output", metavar="GLB", help="Output path for --build-source.")
+    parser.add_argument("--collision-output", metavar="GLB", help="Optional collision GLB path for --build-source.")
+    parser.add_argument("--validate", metavar="GLB", help="Validate one GLB against the default prop budgets.")
+    parser.add_argument("--integrate", metavar="METADATA", help="Validate, normalize, and merge one asset without rebuilding the manifest.")
+    parser.add_argument("--dry-run", action="store_true", help="Validate integration input without publishing files or editing manifests.")
     args = parser.parse_args()
     if args.offline:
         print("Offline mode enabled; no network requests will be made.")
+    if args.build_source:
+        if not args.output:
+            parser.error("--build-source requires --output.")
+        collision = Path(args.collision_output) if args.collision_output else None
+        run_blender_source(Path(args.build_source), Path(args.output), collision)
+        print("Built", args.output)
+        return
+    if args.validate:
+        stats, problems = validate_glb(args.validate)
+        print(json.dumps(stats, indent=2))
+        if problems:
+            print("Validation failed:\n- " + "\n- ".join(problems), file=sys.stderr)
+            sys.exit(1)
+        print("Validation passed.")
+        return
+    if args.integrate:
+        integrate_asset(args.integrate, dry_run=args.dry_run)
+        return
     if args.watch:
         run_watch(offline=args.offline)
     elif args.watch_new:

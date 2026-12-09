@@ -454,7 +454,9 @@ export class GraphicsTierManager implements IUpdatable
 						transparent: material.transparent,
 						opacity: material.opacity,
 						side: material.side,
-						alphaTest: material.alphaTest
+						alphaTest: material.alphaTest,
+						skinning: object instanceof THREE.SkinnedMesh || material.skinning,
+						morphTargets: material.morphTargets
 					});
 				}
 				this.sky.csm.setupMaterial(material);

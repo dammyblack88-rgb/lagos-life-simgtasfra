@@ -6,6 +6,13 @@ import { SmartChunkQueue } from './SmartChunkQueue';
 
 export type LagosModelName = string;
 
+export interface WorldAssetCollision
+{
+	shape?: string;
+	halfExtents?: number[];
+	offset?: number[];
+}
+
 export interface WorldAssetRecord
 {
 	id: string;
@@ -18,6 +25,10 @@ export interface WorldAssetRecord
 	tags?: string[];
 	preload?: boolean;
 	chunk?: string;
+	collision?: WorldAssetCollision;
+	collision_url?: string;
+	collision_sha256?: string;
+	collision_size_bytes?: number;
 }
 
 export interface AssetInstanceTransform
