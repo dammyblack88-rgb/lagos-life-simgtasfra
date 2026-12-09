@@ -681,7 +681,9 @@ function createGaitClip(name: string, duration: number, stride: number): THREE.A
 {
 	const times: number[] = [];
 	const pelvisValues: number[] = [];
+	const pelvisYawValues: number[] = [];
 	const torsoValues: number[] = [];
+	const torsoYawValues: number[] = [];
 	const tracks: THREE.KeyframeTrack[] = [];
 	const samples = 8;
 
@@ -690,12 +692,16 @@ function createGaitClip(name: string, duration: number, stride: number): THREE.A
 		const phase = (sample / samples) * Math.PI * 2;
 		times.push((sample / samples) * duration);
 		pelvisValues.push(0.74 + Math.abs(Math.sin(phase * 2)) * stride * 0.018);
+		pelvisYawValues.push(Math.sin(phase) * stride * 0.025);
 		torsoValues.push(name === 'walk' ? 0 : -0.025);
+		torsoYawValues.push(-Math.sin(phase) * stride * 0.035);
 	}
 
 	tracks.push(
 		new THREE.NumberKeyframeTrack('Human_Pelvis.position[y]', times, pelvisValues),
+		new THREE.NumberKeyframeTrack('Human_Pelvis.rotation[y]', times, pelvisYawValues),
 		new THREE.NumberKeyframeTrack('Human_Torso.rotation[x]', times, torsoValues),
+		new THREE.NumberKeyframeTrack('Human_Torso.rotation[y]', times, torsoYawValues),
 		new THREE.NumberKeyframeTrack(
 			'Human_Torso.rotation[z]',
 			times,
@@ -726,7 +732,12 @@ function createGaitClip(name: string, duration: number, stride: number): THREE.A
 		const footValues = times.map((time) =>
 			-Math.max(0, Math.sin((time / duration) * Math.PI * 2 + phaseOffset)) * 0.22
 		);
+		const shoulderSwayValues = times.map((time) =>
+			Math.sin((time / duration) * Math.PI * 2 + phaseOffset) *
+				stride * 0.035 * side
+		);
 		tracks.push(
+			new THREE.NumberKeyframeTrack('Human_Shoulder_' + side + '.rotation[z]', times, shoulderSwayValues),
 			new THREE.NumberKeyframeTrack('Human_Thigh_' + side + '.rotation[x]', times, legValues),
 			new THREE.NumberKeyframeTrack('Human_Knee_' + side + '.rotation[x]', times, kneeValues),
 			new THREE.NumberKeyframeTrack('Human_UpperArm_' + side + '.rotation[x]', times, armValues),
