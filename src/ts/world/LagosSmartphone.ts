@@ -11,6 +11,18 @@ import {
 import { EmpireManager } from './EmpireManager';
 import { LagosRadio } from './LagosRadio';
 import { LagosElectionOffice, LagosElectionSystem } from './LagosElectionSystem';
+import {
+	BuilderProgressManager,
+	ProjectAcceptanceResult
+} from './BuilderProgressManager';
+import { ProgrammingPlayground } from './ProgrammingPlayground';
+import {
+	CREATOR_BUSINESS_CATEGORIES,
+	CreatorBusinessCategory,
+	CreatorBusinessDraft,
+	CreatorStudioManager,
+	LOCAL_CREATOR_OWNER_ID
+} from './CreatorStudioManager';
 
 export interface SmartphonePlot
 {
@@ -24,6 +36,7 @@ export interface SmartphonePlot
 	cementBags: number;
 	sandLoads: number;
 	concreteBlocks: number;
+	structuralParts: string[];
 	rentNgn: number;
 }
 
@@ -45,6 +58,7 @@ export interface SmartphoneActions
 type PhoneTab =
 	'passport' | 'global' | 'jobs' | 'property' | 'bank' | 'flights' | 'rich-list' |
 	'empire' | 'radio' | 'elections' | 'rewards' | 'tip-off' | 'billboards';
+type ExtendedPhoneTab = PhoneTab | 'builders' | 'programming' | 'creator-studio';
 
 export class LagosSmartphone
 {
@@ -55,9 +69,13 @@ export class LagosSmartphone
 	private empire: EmpireManager;
 	private radio: LagosRadio;
 	private elections: LagosElectionSystem;
+	private builderProgress: BuilderProgressManager;
+	private programmingPlayground: ProgrammingPlayground;
+	private creatorStudio: CreatorStudioManager;
 	private panel: HTMLDivElement;
 	private content: HTMLDivElement;
-	private activeTab: PhoneTab = 'passport';
+	private activeTab: ExtendedPhoneTab = 'passport';
+	private selectedCreatorSiteId: string = '';
 	private open: boolean = false;
 	private launcher: HTMLElement;
 	private onFlightsOpened: () => void = () => undefined;
@@ -82,6 +100,8 @@ export class LagosSmartphone
 		empire: EmpireManager,
 		radio: LagosRadio,
 		elections: LagosElectionSystem,
+		builderProgress: BuilderProgressManager,
+		creatorStudio: CreatorStudioManager,
 		onTipOffEvidence: () => boolean = () => false,
 		hasPlantedEvidence: () => boolean = () => false,
 		onOpenNearbyBillboard: () => boolean = () => false
@@ -94,6 +114,9 @@ export class LagosSmartphone
 		this.empire = empire;
 		this.radio = radio;
 		this.elections = elections;
+		this.builderProgress = builderProgress;
+		this.programmingPlayground = new ProgrammingPlayground(builderProgress);
+		this.creatorStudio = creatorStudio;
 		this.onTipOffEvidence = onTipOffEvidence;
 		this.hasPlantedEvidence = hasPlantedEvidence;
 		this.onOpenNearbyBillboard = onOpenNearbyBillboard;
@@ -194,6 +217,13 @@ export class LagosSmartphone
 
 	private render(): void
 	{
+		const isProgramming = this.activeTab === 'programming';
+		const isCreatorStudio = this.activeTab === 'creator-studio';
+		const isWide = isProgramming || isCreatorStudio;
+		this.panel.style.width = isWide ?
+			'min(900px, calc(100vw - 24px))' :
+			'min(360px, calc(100vw - 32px))';
+		this.panel.style.maxHeight = isWide ? '90vh' : '72vh';
 		while (this.content.firstChild !== null)
 		{
 			this.content.removeChild(this.content.firstChild);
@@ -217,12 +247,23 @@ export class LagosSmartphone
 		heading.appendChild(closeButton);
 		this.content.appendChild(heading);
 
+		if (isProgramming)
+		{
+			this.content.appendChild(this.makeButton('‹ Back to Builders', () =>
+			{
+				this.activeTab = 'builders';
+				this.render();
+			}));
+			this.programmingPlayground.render(this.content);
+			return;
+		}
+
 		const tabs = document.createElement('div');
 		tabs.style.display = 'grid';
 		tabs.style.gridTemplateColumns = 'repeat(3, 1fr)';
 		tabs.style.gap = '4px';
 		tabs.style.marginBottom = '12px';
-		const tabItems: Array<{ id: PhoneTab; label: string }> = [
+		const tabItems: Array<{ id: ExtendedPhoneTab; label: string }> = [
 			{ id: 'passport', label: 'Passport' },
 			{ id: 'global', label: 'Global Switch' },
 			{ id: 'jobs', label: 'Jobs' },
@@ -234,6 +275,9 @@ export class LagosSmartphone
 			{ id: 'radio', label: 'Radio' },
 			{ id: 'elections', label: 'Elections' },
 			{ id: 'rewards', label: 'Rewards' },
+			{ id: 'builders', label: 'Builders' },
+			{ id: 'programming', label: 'Code Lab' },
+			{ id: 'creator-studio', label: 'Creator Studio' },
 			{ id: 'tip-off', label: 'Phone Tip-Off' },
 			{ id: 'billboards', label: 'Publicity' }
 		];
@@ -284,6 +328,15 @@ export class LagosSmartphone
 				break;
 			case 'rewards':
 				this.renderRewards();
+				break;
+			case 'builders':
+				this.renderBuilders();
+				break;
+			case 'programming':
+				this.programmingPlayground.render(this.content);
+				break;
+			case 'creator-studio':
+				this.renderCreatorStudio();
 				break;
 			case 'tip-off':
 				this.renderTipOff();
@@ -599,6 +652,450 @@ export class LagosSmartphone
 			}
 			this.content.appendChild(card);
 		});
+	}
+
+	private renderBuilders(): void
+	{
+		const profile = this.builderProgress.getProfile();
+		this.appendHeading('ONE WORLD Builder Profile');
+		this.appendText(
+			'Device-local and unverified. Progress is stored only in this browser and is not sent to a server.'
+		);
+		this.appendText(
+			'Builder XP · ' + profile.xp.toLocaleString() +
+			' · Level ' + profile.level +
+			' · Builder Points (virtual only) · ' + profile.virtualPoints.toLocaleString()
+		);
+		this.appendText(
+			'Builder Points are not Naira, cannot be withdrawn, and have no cash value.'
+		);
+
+		const nameInput = document.createElement('input');
+		nameInput.type = 'text';
+		nameInput.maxLength = 32;
+		nameInput.value = profile.displayName;
+		nameInput.setAttribute('aria-label', 'Builder display name');
+		nameInput.style.boxSizing = 'border-box';
+		nameInput.style.width = '100%';
+		nameInput.style.padding = '7px';
+		nameInput.style.background = '#101716';
+		nameInput.style.color = '#f5f0e8';
+		this.content.appendChild(nameInput);
+		this.content.appendChild(this.makeButton('Save local builder name', () =>
+		{
+			this.notify(this.builderProgress.setProfileName(nameInput.value) ?
+				'Builder name saved on this device.' :
+				'Enter a name between 1 and 32 characters; check browser storage.');
+			this.render();
+		}));
+
+		this.appendHeading('Approved construction projects');
+		this.builderProgress.getProjectBoard().forEach((project) =>
+		{
+			const card = this.makeCard(
+				project.title,
+				project.description + ' · ' + project.status.replace(/_/g, ' ')
+			);
+			if (project.status === 'available')
+			{
+				card.appendChild(this.makeButton('Accept project', () =>
+				{
+					const result = this.builderProgress.acceptProject(
+						project.id,
+						this.actions.getPlots().map((plot) => ({
+							plotId: plot.id,
+							owned: plot.owned,
+							stage: plot.stage,
+							structuralParts: plot.structuralParts
+						}))
+					);
+					this.notify(this.describeProjectAcceptance(result));
+					this.render();
+				}));
+			}
+			this.content.appendChild(card);
+		});
+
+		const achievements = profile.achievements.length > 0 ?
+			profile.achievements.join(' · ') : 'None yet';
+		this.appendHeading('Builder achievements', achievements);
+		this.appendHeading('Recent contribution history');
+		const history = this.builderProgress.getContributionHistory().slice(-8).reverse();
+		if (history.length === 0)
+		{
+			this.appendText('Completed local projects and challenges will appear here.');
+		}
+		history.forEach((entry) =>
+		{
+			this.appendText(
+				entry.description + ' · +' + entry.xpAwarded + ' XP · +' +
+				entry.pointsAwarded + ' virtual Builder Points · unverified on this device'
+			);
+		});
+		this.content.appendChild(this.makeButton('Open Programming Playground', () =>
+		{
+			this.activeTab = 'programming';
+			this.render();
+		}));
+	}
+
+	private renderCreatorStudio(): void
+	{
+		this.appendHeading('ONE WORLD Creator Studio');
+		this.appendText(
+			'Create and publish a business signboard on an available approved shop. ' +
+			'Businesses and rewards are saved on this device only; they are not online verified.'
+		);
+		const sites = this.creatorStudio.getEligibleBuildings();
+		if (sites.length === 0)
+		{
+			this.appendText(
+				'No approved shops are available yet. Let the nearby Lagos area finish loading, then reopen Creator Studio.'
+			);
+		}
+		else
+		{
+			if (!sites.some((site) => site.id === this.selectedCreatorSiteId))
+			{
+				this.selectedCreatorSiteId = sites[0].id;
+			}
+			const currentBusiness =
+				this.creatorStudio.getBusinessForSite(this.selectedCreatorSiteId);
+			const canEdit = currentBusiness === undefined ||
+				this.creatorStudio.canManageBusiness(
+					currentBusiness.id,
+					LOCAL_CREATOR_OWNER_ID
+				);
+
+			const siteLabel = document.createElement('label');
+			siteLabel.textContent = 'Available shop / approved building';
+			siteLabel.style.display = 'block';
+			siteLabel.style.marginTop = '8px';
+			const siteSelect = document.createElement('select');
+			this.styleControl(siteSelect);
+			sites.forEach((site) =>
+			{
+				const option = document.createElement('option');
+				option.value = site.id;
+				const existing = this.creatorStudio.getBusinessForSite(site.id);
+				option.textContent = site.name +
+					(existing === undefined ? '' : ' · ' + existing.businessName);
+				siteSelect.appendChild(option);
+			});
+			siteSelect.value = this.selectedCreatorSiteId;
+			siteLabel.appendChild(siteSelect);
+			this.content.appendChild(siteLabel);
+			siteSelect.addEventListener('change', () =>
+			{
+				this.selectedCreatorSiteId = siteSelect.value;
+				this.render();
+			});
+
+			if (currentBusiness !== undefined && !canEdit)
+			{
+				this.appendText('This business belongs to another local owner. You cannot edit or remove it.');
+			}
+			const businessName = this.makeCreatorInput(
+				this.content,
+				'Business name',
+				'text',
+				currentBusiness === undefined ? '' : currentBusiness.businessName,
+				48
+			);
+			const ownerName = this.makeCreatorInput(
+				this.content,
+				'Owner name',
+				'text',
+				currentBusiness === undefined ?
+					this.builderProgress.getProfile().displayName :
+					currentBusiness.ownerName,
+				32
+			);
+			const categoryLabel = document.createElement('label');
+			categoryLabel.textContent = 'Business category';
+			categoryLabel.style.display = 'block';
+			categoryLabel.style.marginTop = '8px';
+			const category = document.createElement('select');
+			this.styleControl(category);
+			CREATOR_BUSINESS_CATEGORIES.forEach((value) =>
+			{
+				const option = document.createElement('option');
+				option.value = value;
+				option.textContent = value.charAt(0).toUpperCase() + value.slice(1);
+				category.appendChild(option);
+			});
+			category.value = currentBusiness === undefined ?
+				'general' : currentBusiness.category;
+			categoryLabel.appendChild(category);
+			this.content.appendChild(categoryLabel);
+
+			const primaryColor = this.makeCreatorInput(
+				this.content,
+				'Signboard colour',
+				'color',
+				currentBusiness === undefined ? '#24543b' : currentBusiness.primaryColor,
+				0
+			);
+			const accentColor = this.makeCreatorInput(
+				this.content,
+				'Accent colour',
+				'color',
+				currentBusiness === undefined ? '#f0c45a' : currentBusiness.accentColor,
+				0
+			);
+			const description = this.makeCreatorTextarea(
+				this.content,
+				'Business description',
+				currentBusiness === undefined ? '' : currentBusiness.description,
+				160
+			);
+
+			[
+				businessName,
+				ownerName,
+				category,
+				primaryColor,
+				accentColor,
+				description
+			].forEach((control) => control.disabled = !canEdit);
+
+			const preview = document.createElement('div');
+			preview.style.boxSizing = 'border-box';
+			preview.style.minHeight = '116px';
+			preview.style.marginTop = '10px';
+			preview.style.padding = '12px';
+			preview.style.border = '5px solid ' + accentColor.value;
+			preview.style.borderRadius = '6px';
+			preview.style.background = primaryColor.value;
+			preview.style.color = '#ffffff';
+			preview.style.textShadow = '0 1px 3px #000';
+			const logo = document.createElement('strong');
+			logo.textContent = 'LOGO';
+			logo.style.display = 'inline-block';
+			logo.style.padding = '9px';
+			logo.style.marginRight = '10px';
+			logo.style.border = '1px solid ' + accentColor.value;
+			preview.appendChild(logo);
+			const previewName = document.createElement('strong');
+			previewName.style.fontSize = '20px';
+			preview.appendChild(previewName);
+			const previewOwner = document.createElement('div');
+			preview.appendChild(previewOwner);
+			const previewDescription = document.createElement('div');
+			previewDescription.style.marginTop = '7px';
+			preview.appendChild(previewDescription);
+			const updatePreview = (): void =>
+			{
+				preview.style.background = primaryColor.value;
+				preview.style.borderColor = accentColor.value;
+				logo.style.borderColor = accentColor.value;
+				previewName.textContent = businessName.value.trim() || 'Business name preview';
+				previewOwner.textContent = (ownerName.value.trim() || 'Owner name') +
+					' · ' + category.value.toUpperCase();
+				previewDescription.textContent =
+					description.value.trim() || 'Business description preview';
+			};
+			[
+				businessName,
+				ownerName,
+				category,
+				primaryColor,
+				accentColor,
+				description
+			].forEach((control) =>
+			{
+				control.addEventListener('input', updatePreview);
+				control.addEventListener('change', updatePreview);
+			});
+			updatePreview();
+			this.content.appendChild(preview);
+
+			const publish = this.makeButton('RUN / PUBLISH', () =>
+			{
+				const draft: CreatorBusinessDraft = {
+					businessName: businessName.value,
+					ownerName: ownerName.value,
+					category: this.getCreatorCategory(category.value),
+					primaryColor: primaryColor.value,
+					accentColor: accentColor.value,
+					description: description.value
+				};
+				const result = this.creatorStudio.publishBusiness(
+					this.selectedCreatorSiteId,
+					draft,
+					LOCAL_CREATOR_OWNER_ID
+				);
+				this.notify(this.describeCreatorPublishResult(result.status, result.reward,
+					result.visibleInWorld));
+				this.render();
+			});
+			publish.disabled = !canEdit;
+			this.content.appendChild(publish);
+		}
+
+		this.appendHeading('Published businesses · device-local and unverified');
+		this.creatorStudio.getPublishedBusinesses().forEach((business) =>
+		{
+			const card = this.makeCard(
+				business.businessName,
+				business.ownerName + ' · ' + business.category + ' · ' +
+					business.description + ' · ' +
+					(business.ownerId === LOCAL_CREATOR_OWNER_ID ?
+						'You own this local signboard' :
+						'Owned by another local player')
+			);
+			if (this.creatorStudio.canManageBusiness(
+				business.id,
+				LOCAL_CREATOR_OWNER_ID
+			))
+			{
+				card.appendChild(this.makeButton('Edit signboard', () =>
+				{
+					this.selectedCreatorSiteId = business.siteId;
+					this.render();
+				}));
+				card.appendChild(this.makeButton('Remove signboard', () =>
+				{
+					const result = this.creatorStudio.removeBusiness(
+						business.id,
+						LOCAL_CREATOR_OWNER_ID
+					);
+					this.notify(result === 'removed' ?
+						'Business signboard removed from this device and the world.' :
+						'Could not remove the signboard: ' + result.replace(/_/g, ' ') + '.');
+					this.render();
+				}));
+			}
+			this.content.appendChild(card);
+		});
+	}
+
+	private describeCreatorPublishResult(
+		status: string,
+		reward: string,
+		visibleInWorld: boolean
+	): string
+	{
+		if (status === 'published')
+		{
+			const rewardMessage = reward === 'awarded' ?
+				' Device-local, unverified builder XP awarded once.' :
+				reward === 'already_awarded' ?
+					' The one-time device-local reward was already claimed.' :
+					reward === 'save_failed' ?
+						' The business is saved, but XP could not be saved.' : '';
+			return 'Signboard published on this device.' +
+				(visibleInWorld ? ' It is attached to the selected shop.' :
+					' It will appear when the selected shop is loaded.') + rewardMessage;
+		}
+		if (status === 'updated')
+		{
+			return 'Your signboard changes were saved on this device. No repeat XP reward was added.';
+		}
+		if (status === 'business_owned_by_another')
+		{
+			return 'This building has a signboard owned by another local player.';
+		}
+		if (status === 'storage_unavailable')
+		{
+			return 'Signboard was not published: browser storage is unavailable or access was denied.';
+		}
+		if (status === 'storage_error')
+		{
+			return 'Signboard was not published: the local save failed.';
+		}
+		if (status === 'invalid_business')
+		{
+			return 'Check the business name, owner name, colours and description.';
+		}
+		return 'This is not an available approved shop. Choose another building.';
+	}
+
+	private makeCreatorInput(
+		container: HTMLElement,
+		label: string,
+		type: 'text' | 'color',
+		value: string,
+		maxLength: number
+	): HTMLInputElement
+	{
+		const wrapper = document.createElement('label');
+		wrapper.textContent = label;
+		wrapper.style.display = 'block';
+		wrapper.style.marginTop = '8px';
+		const input = document.createElement('input');
+		input.type = type;
+		input.value = value;
+		if (maxLength > 0)
+		{
+			input.maxLength = maxLength;
+		}
+		input.style.display = 'block';
+		input.style.boxSizing = 'border-box';
+		input.style.width = '100%';
+		input.style.padding = '7px';
+		input.style.marginTop = '4px';
+		input.style.background = '#101716';
+		input.style.color = '#f5f0e8';
+		wrapper.appendChild(input);
+		container.appendChild(wrapper);
+		return input;
+	}
+
+	private getCreatorCategory(value: string): CreatorBusinessCategory
+	{
+		return CREATOR_BUSINESS_CATEGORIES.filter((category) => category === value)[0] ||
+			'general';
+	}
+
+	private makeCreatorTextarea(
+		container: HTMLElement,
+		label: string,
+		value: string,
+		maxLength: number
+	): HTMLTextAreaElement
+	{
+		const wrapper = document.createElement('label');
+		wrapper.textContent = label;
+		wrapper.style.display = 'block';
+		wrapper.style.marginTop = '8px';
+		const textarea = document.createElement('textarea');
+		textarea.value = value;
+		textarea.maxLength = maxLength;
+		textarea.rows = 3;
+		textarea.style.display = 'block';
+		textarea.style.boxSizing = 'border-box';
+		textarea.style.width = '100%';
+		textarea.style.padding = '7px';
+		textarea.style.marginTop = '4px';
+		textarea.style.background = '#101716';
+		textarea.style.color = '#f5f0e8';
+		wrapper.appendChild(textarea);
+		container.appendChild(wrapper);
+		return textarea;
+	}
+
+	private describeProjectAcceptance(result: ProjectAcceptanceResult): string
+	{
+		switch (result)
+		{
+			case 'accepted':
+				return 'Project accepted. Complete the stage on an owned plot for a one-time device-local, unverified virtual reward.';
+			case 'completed':
+				return 'Project checked against this device save. Device-local, unverified virtual rewards added once; not verified online.';
+			case 'invalid_project':
+				return 'That project is not on the approved board.';
+			case 'already_completed':
+				return 'This project reward has already been claimed on this device.';
+			case 'project_locked':
+				return 'Complete the earlier project first.';
+			case 'project_in_progress':
+				return 'Finish or continue your active project first.';
+			case 'save_failed':
+				return 'The project could not be saved. Check browser storage and try again.';
+			default:
+				return 'Project status is unavailable.';
+		}
 	}
 
 	private renderBank(): void

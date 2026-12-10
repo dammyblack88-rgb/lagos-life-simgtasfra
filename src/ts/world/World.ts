@@ -62,6 +62,11 @@ import { LagosRadio } from './LagosRadio';
 import { LagosElectionSystem } from './LagosElectionSystem';
 import { EmpireManager } from './EmpireManager';
 import { BillboardAdManager } from './BillboardAdManager';
+import { BuilderProgressManager } from './BuilderProgressManager';
+import {
+	CreatorStudioManager,
+	CreatorStudioThreeSceneAdapter
+} from './CreatorStudioManager';
 
 export interface WorldOptions
 {
@@ -108,6 +113,8 @@ export class World
 	public lagosRadio: LagosRadio;
 	public lagosElectionSystem: LagosElectionSystem;
 	public empireManager: EmpireManager;
+	public builderProgressManager?: BuilderProgressManager;
+	public creatorStudioManager?: CreatorStudioManager;
 	public flightExperience: LagosFlightExperience;
 	public streetLifeAndStory: LagosStreetLifeAndStory;
 	public lagosTrafficManager: LagosTrafficManager;
@@ -350,10 +357,20 @@ export class World
 				this.lagosRadio,
 				(message) => this.lagosGameplayManager.notify(message)
 			);
+			this.builderProgressManager = new BuilderProgressManager();
+			this.creatorStudioManager = new CreatorStudioManager(
+				new CreatorStudioThreeSceneAdapter(this.graphicsWorld),
+				() => this.realLagosChunkBuilder.getCreatorStudioSites(),
+				this.builderProgressManager,
+				(message) => this.lagosGameplayManager.notify(message)
+			);
+			this.registerUpdatable(this.creatorStudioManager);
 			this.constructionManager = new ConstructionManager(
 				this,
 				this.globalLifeSystem,
-				(message) => this.lagosGameplayManager.notify(message)
+				(message) => this.lagosGameplayManager.notify(message),
+				true,
+				this.builderProgressManager
 			);
 			this.smartphone = new LagosSmartphone(
 				this.globalLifeSystem,
@@ -363,6 +380,8 @@ export class World
 				this.empireManager,
 				this.lagosRadio,
 				this.lagosElectionSystem,
+				this.builderProgressManager,
+				this.creatorStudioManager,
 				() => this.lagosGameplayManager.tipOffPlantedEvidence(),
 				() => this.lagosGameplayManager.hasPlantedEvidence(),
 				() => this.lagosGameplayManager.openNearbyBillboard()

@@ -12,6 +12,7 @@ import {
 } from './OfflineMapInspector';
 import { IUpdatable } from '../interfaces/IUpdatable';
 import { GeographicBounds, LagosMapTiles, SatelliteMosaic } from './LagosMapTiles';
+import { CreatorStudioSite } from '../world/CreatorStudioTypes';
 
 export type LagosDistrict = 'oshodi' | 'maryland' | 'surulere' | 'third_mainland_bridge';
 
@@ -687,6 +688,31 @@ export class RealLagosChunkBuilder implements IUpdatable
 			}
 		}
 		return nearest;
+	}
+
+	public getCreatorStudioSites(): CreatorStudioSite[]
+	{
+		const sites: CreatorStudioSite[] = [];
+		Object.keys(this.chunkContents).forEach((key) =>
+		{
+			this.chunkContents[key].robberySites.forEach((site) =>
+			{
+				if (site.kind === 'shop')
+				{
+					sites.push({
+						id: site.id,
+						name: site.name,
+						kind: 'shop',
+						position: { x: site.position.x, z: site.position.z },
+						width: site.width,
+						depth: site.depth,
+						rotation: site.rotation,
+						elevation: site.elevation
+					});
+				}
+			});
+		});
+		return sites.sort((first, second) => first.id.localeCompare(second.id));
 	}
 
 	public loadChunk(

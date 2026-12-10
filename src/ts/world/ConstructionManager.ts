@@ -7,6 +7,7 @@ import { NigerianNeedsSystem } from '../lagos/simulation/NigerianNeedsSystem';
 import { SmartObject } from '../lagos/simulation/SmartObject';
 import { Car } from '../vehicles/Car';
 import { SmartphoneActions, SmartphonePlot } from './LagosSmartphone';
+import { BuilderProgressManager } from './BuilderProgressManager';
 import {
 	ConstructionPartId,
 	ConstructionSave,
@@ -101,6 +102,7 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 
 	private world: World;
 	private life: GlobalLifeSystem;
+	private builderProgress?: BuilderProgressManager;
 	private needsSystem: NigerianNeedsSystem;
 	private safehouseMealSmartObject?: SmartObject;
 	private notify: (message: string) => void;
@@ -160,11 +162,13 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 		world: World,
 		life: GlobalLifeSystem,
 		notify: (message: string) => void,
-		enabled: boolean = true
+		enabled: boolean = true,
+		builderProgress?: BuilderProgressManager
 	)
 	{
 		this.world = world;
 		this.life = life;
+		this.builderProgress = builderProgress;
 		this.needsSystem = new NigerianNeedsSystem(life);
 		this.notify = notify;
 		this.enabled = enabled;
@@ -292,6 +296,7 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 			cementBags: plot.cementBags,
 			sandLoads: plot.sandLoads,
 			concreteBlocks: plot.concreteBlocks,
+			structuralParts: plot.structuralParts.slice(),
 			rentNgn: 1500
 		}));
 	}
@@ -380,6 +385,15 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 		this.savePlotConstruction(plot);
 		this.updatePlotSign(plot);
 		this.world.lagosStoryController.onGameplayEvent('construction_stage', plot.stage);
+		if (this.builderProgress !== undefined)
+		{
+			this.builderProgress.recordConstructionProgress({
+				plotId: plot.id,
+				owned: plot.owned,
+				stage: plot.stage,
+				structuralParts: plot.structuralParts.slice()
+			});
+		}
 		return true;
 	}
 
