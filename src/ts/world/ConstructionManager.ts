@@ -7,6 +7,14 @@ import { NigerianNeedsSystem } from '../lagos/simulation/NigerianNeedsSystem';
 import { SmartObject } from '../lagos/simulation/SmartObject';
 import { Car } from '../vehicles/Car';
 import { SmartphoneActions, SmartphonePlot } from './LagosSmartphone';
+import {
+	ConstructionPartId,
+	ConstructionSave,
+	createEmptyConstructionSave,
+	getStructuralPartsForStage,
+	parseConstructionSave,
+	SavedPlotConstruction
+} from './ConstructionSave';
 import { World } from './World';
 
 type MaterialType = 'cement' | 'sand' | 'blocks';
@@ -21,6 +29,7 @@ interface PlotState
 	owned: boolean;
 	cleared: boolean;
 	stage: number;
+	structuralParts: ConstructionPartId[];
 	cementBags: number;
 	sandLoads: number;
 	concreteBlocks: number;
@@ -122,6 +131,7 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 	private arrangePlaced: HTMLDivElement;
 	private furnitureRotation: number = 0;
 	private maintenanceCycle: number = 0;
+	private constructionSave: ConstructionSave = createEmptyConstructionSave();
 	private generatorFuelSaveElapsed: number = 0;
 	private homeUpgradeLevels: SavedHomeUpgradeLevels = {};
 	private storedFurnitureByPlot: SavedHomeStorage = {};
@@ -158,6 +168,7 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 		this.needsSystem = new NigerianNeedsSystem(life);
 		this.notify = notify;
 		this.enabled = enabled;
+		this.constructionSave = this.loadConstructionSave();
 		this.homeUpgradeLevels = this.loadHomeUpgrades();
 		this.storedFurnitureByPlot = this.loadHomeStorage();
 		this.createMaterials();
@@ -298,6 +309,7 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 		}
 		plot.owned = true;
 		this.life.purchaseProperty(plot.priceNgn);
+		this.savePlotConstruction(plot);
 		this.updatePlotSign(plot);
 		return true;
 	}
@@ -332,6 +344,7 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 			plot.concreteBlocks += order.count;
 		}
 		this.refreshMaterialModels(plot);
+		this.savePlotConstruction(plot);
 		return true;
 	}
 
@@ -360,9 +373,11 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 		plot.sandLoads -= requirements.sand;
 		plot.concreteBlocks -= requirements.blocks;
 		plot.stage++;
+		plot.structuralParts = getStructuralPartsForStage(plot.stage);
 		this.life.purchaseProperty(8000);
 		this.rebuildHouse(plot);
 		this.refreshMaterialModels(plot);
+		this.savePlotConstruction(plot);
 		this.updatePlotSign(plot);
 		this.world.lagosStoryController.onGameplayEvent('construction_stage', plot.stage);
 		return true;
@@ -568,6 +583,7 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 				owned: false,
 				cleared: false,
 				stage: 0,
+				structuralParts: getStructuralPartsForStage(0),
 				cementBags: 0,
 				sandLoads: 0,
 				concreteBlocks: 0,
@@ -597,6 +613,8 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 			this.world.graphicsWorld.add(plot.root);
 			this.plots.push(plot);
 			this.createPlotVisual(plot);
+			this.rebuildHouse(plot);
+			this.refreshMaterialModels(plot);
 		});
 	}
 
@@ -641,6 +659,7 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 			owned: true,
 			cleared: true,
 			stage: 4,
+			structuralParts: getStructuralPartsForStage(4),
 			cementBags: 0,
 			sandLoads: 0,
 			concreteBlocks: 0,
@@ -995,6 +1014,10 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 		{
 			return;
 		}
+		if (plot.structuralParts.indexOf('foundation') === -1)
+		{
+			return;
+		}
 
 		const house = new THREE.Group();
 		house.name = 'Construction_House';
@@ -1025,7 +1048,7 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 		addBox('House_Foundation', new THREE.Vector3(9, 0.28, 7), new THREE.Vector3(0, 0.14, 0), 'foundation');
 		this.addBoxCollider(plot, new THREE.Vector3(0, 0.14, 0), new THREE.Vector3(4.5, 0.14, 3.5));
 
-		if (plot.stage >= 2)
+		if (plot.structuralParts.indexOf('wall_left') !== -1)
 		{
 			const wallMaterial = plot.stage >= 4 ? 'paint' : 'wall';
 			addBox('House_Wall_Left', new THREE.Vector3(0.25, 3, 7), new THREE.Vector3(-4.4, 1.78, 0), wallMaterial);
@@ -1057,7 +1080,7 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 			});
 		}
 
-		if (plot.stage >= 3)
+		if (plot.structuralParts.indexOf('roof') !== -1)
 		{
 			addBox('House_Roof', new THREE.Vector3(9.8, 0.42, 7.8), new THREE.Vector3(0, 3.48, 0), 'roof');
 		}
@@ -1510,9 +1533,74 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 	private restorePlotProgress(plot: PlotState): void
 	{
 		const id = this.getHomeLayoutId(plot);
+		const saved = this.constructionSave.plots[this.getConstructionSavePlotId(plot)];
+		if (saved !== undefined)
+		{
+			plot.owned = saved.owned;
+			plot.cleared = saved.cleared;
+			plot.stage = saved.stage;
+			plot.structuralParts = saved.structuralParts.slice();
+			plot.cementBags = saved.cementBags;
+			plot.sandLoads = saved.sandLoads;
+			plot.concreteBlocks = saved.concreteBlocks;
+		}
 		plot.interiorLevel = this.homeUpgradeLevels[id] || 0;
 		plot.storedFurniture = this.storedFurnitureByPlot[id] === undefined ?
 			[] : this.storedFurnitureByPlot[id].slice();
+	}
+
+	private loadConstructionSave(): ConstructionSave
+	{
+		let serialized: string | null;
+		try
+		{
+			serialized = window.localStorage.getItem('oneworld-construction-v1');
+		}
+		catch (error)
+		{
+			console.error('Unable to read construction progress from local storage.', error);
+			return createEmptyConstructionSave();
+		}
+		const save = parseConstructionSave(serialized);
+		if (save === undefined)
+		{
+			console.warn('Saved construction progress is invalid; ignoring the corrupted save.');
+			return createEmptyConstructionSave();
+		}
+		return save;
+	}
+
+	private savePlotConstruction(plot: PlotState): boolean
+	{
+		const record: SavedPlotConstruction = {
+			owned: plot.owned,
+			cleared: plot.cleared,
+			stage: plot.stage,
+			cementBags: plot.cementBags,
+			sandLoads: plot.sandLoads,
+			concreteBlocks: plot.concreteBlocks,
+			structuralParts: getStructuralPartsForStage(plot.stage)
+		};
+		this.constructionSave.plots[this.getConstructionSavePlotId(plot)] = record;
+		try
+		{
+			window.localStorage.setItem(
+				'oneworld-construction-v1',
+				JSON.stringify(this.constructionSave)
+			);
+		}
+		catch (error)
+		{
+			console.error('Unable to save construction progress to local storage.', error);
+			this.notify('Construction progress could not be saved on this device.');
+			return false;
+		}
+		return true;
+	}
+
+	private getConstructionSavePlotId(plot: PlotState): string
+	{
+		return plot.id + '::' + this.life.lifePath.id + '::' + this.world.district;
 	}
 
 	private loadHomeUpgrades(): SavedHomeUpgradeLevels
@@ -1825,6 +1913,7 @@ export class ConstructionManager implements IUpdatable, SmartphoneActions
 			if (nearby !== undefined && !nearby.plot.cleared)
 			{
 				nearby.plot.cleared = true;
+				this.savePlotConstruction(nearby.plot);
 				this.life.earn(2500);
 				this.notify('Site cleared with the Caterpillar. Payout: ₦2,500.');
 				this.updatePlotSign(nearby.plot);
