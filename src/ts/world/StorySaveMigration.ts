@@ -24,6 +24,11 @@ export function resolveStoryResumePosition(
 	migrationMissionId: string
 ): StoryResumePosition | undefined
 {
+	if (!Number.isInteger(saved.objectiveIndex) || saved.objectiveIndex < 0)
+	{
+		return undefined;
+	}
+
 	if (saved.missionId.length === 0)
 	{
 		if (saved.version === 1)

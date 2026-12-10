@@ -8,6 +8,30 @@ function assertEqual(actual: number | boolean, expected: number | boolean, label
 	}
 }
 
+function assertInvalidObjectiveIndex(objectiveIndex: number): void
+{
+	const result = resolveStoryResumePosition(
+		{
+			version: 2,
+			missionId: 'chapter_06_neighbourhood_casework',
+			objectiveIndex
+		},
+		[
+			{ missionId: 'chapter_06_neighbourhood_casework', objectiveCount: 2 }
+		],
+		'chapter_06_neighbourhood_casework'
+	);
+	if (result !== undefined)
+	{
+		throw new Error('Invalid objective index was accepted: ' + objectiveIndex + '.');
+	}
+}
+
+assertInvalidObjectiveIndex(-1);
+assertInvalidObjectiveIndex(0.5);
+assertInvalidObjectiveIndex(Number.POSITIVE_INFINITY);
+assertInvalidObjectiveIndex(Number.NaN);
+
 const missions = [
 	{ missionId: 'chapter_05_public_service', objectiveCount: 2 },
 	{ missionId: 'chapter_06_neighbourhood_casework', objectiveCount: 2 }

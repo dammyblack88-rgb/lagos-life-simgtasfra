@@ -27,6 +27,7 @@ fs.mkdirSync(characterDirectory, { recursive: true });
 
 const characters = fs.readdirSync(characterDirectory)
 	.filter((fileName) => /\.glb$/i.test(fileName))
+	.filter((fileName) => !/^one_world_african_male_test\.glb$/i.test(fileName))
 	.filter((fileName) => !isGitLfsPointer(path.join(characterDirectory, fileName)))
 	.sort()
 	.map((fileName) => 'build/assets/characters/' + fileName);
@@ -41,6 +42,7 @@ const publicCharacterDirectory = path.join(
 const publicCharacters = fs.existsSync(publicCharacterDirectory) ?
 	fs.readdirSync(publicCharacterDirectory)
 		.filter((fileName) => /\.glb$/i.test(fileName))
+		.filter((fileName) => !/^one_world_african_male_test\.glb$/i.test(fileName))
 		.filter((fileName) => !isGitLfsPointer(path.join(publicCharacterDirectory, fileName)))
 		.sort((first, second) => {
 			const rank = (fileName) => {
@@ -105,6 +107,7 @@ const localModelAssets = [];
 
 	fs.readdirSync(directory)
 		.filter((fileName) => /\.glb$/i.test(fileName))
+		.filter((fileName) => !/^one_world_african_male_test\.glb$/i.test(fileName))
 		.filter((fileName) => !isGitLfsPointer(path.join(directory, fileName)))
 		.sort()
 		.forEach((fileName, index) => {
